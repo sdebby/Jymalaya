@@ -10,7 +10,7 @@ import { MfaModal } from "./components/MfaModal";
 import { PlanSummaryModal } from "./components/PlanSummaryModal";
 import { PlanRequestsModal } from "./components/PlanRequestsModal";
 import { EventRow } from "./components/EventRow";
-import { TrainingLoadAndKpis, RecoveryTrends, Disciplines, Distributions, PastWeek, PredictedWeek, LoadFocusRow } from "./components/Sections";
+import { TrainingLoadAndKpis, RecoveryTrends, Disciplines, Distributions, PastWeek, PredictedWeek, LoadFocusRow, type ChatDropHint } from "./components/Sections";
 import { TrainingDays } from "./components/TrainingDays";
 import { SeasonPlan, type SeasonCreateOpts } from "./components/SeasonPlan";
 import { SeasonPlanModal } from "./components/SeasonPlanModal";
@@ -24,6 +24,8 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
   const [mfaDismissed, setMfaDismissed] = useState(false);
   // Planned workout attached to the coach chat via "Ask coach".
   const [coachAttachment, setCoachAttachment] = useState<CoachAttachment | null>(null);
+  // A completed workout being dragged toward the chat (Past Training, today's tile).
+  const [chatDropHint, setChatDropHint] = useState<ChatDropHint | null>(null);
   // The season plan's create modal: closed, or open on an event (or the first).
   const [seasonCreate, setSeasonCreate] = useState<SeasonCreateOpts | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -153,13 +155,14 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
               <Disciplines workouts={workouts} />
               <Distributions vm={vm} />
               <LoadFocusRow vm={vm} />
-              <PastWeek workouts={workouts} onAskCoach={setCoachAttachment} />
+              <PastWeek workouts={workouts} onAskCoach={setCoachAttachment} onChatDropHint={setChatDropHint} />
               <PredictedWeek
                 plan={plan}
                 settings={settings}
                 workouts={workouts}
                 events={racingEvents}
                 onAskCoach={setCoachAttachment}
+                onChatDropHint={setChatDropHint}
                 locked={syncing || replanning}
                 onMoveSession={async (from, index, to) => {
                   await moveSession(from, index, to);
@@ -172,6 +175,7 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
                 plan={plan}
                 tsb={vm.current.tsb}
                 attachment={coachAttachment}
+                dropHint={chatDropHint}
                 onClearAttachment={() => setCoachAttachment(null)}
                 onPlanUpdated={refresh}
               />

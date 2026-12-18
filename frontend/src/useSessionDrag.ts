@@ -1,7 +1,8 @@
-// Dragging a planned session between days in the Predicted Week. Pointer events
-// and the Web Animations API rather than HTML5 drag and drop, whose browser-drawn
+// Dragging a planned session between days in the Predicted Week, and a completed
+// workout into the coach chat (`targetAt` / `landingSlot`). Pointer events and
+// the Web Animations API rather than HTML5 drag and drop, whose browser-drawn
 // ghost cannot tilt, fly or land. The carried card is written straight to its
-// element: a pointer move causes no React render, only entering a new day does.
+// element: a pointer move causes no React render, only entering a new target does.
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
@@ -17,6 +18,10 @@ const TILT_EASE = 0.25;
 const FLY_MS = 280;
 // Slightly past the target and back: the card lands rather than stops.
 const FLY_EASING = "cubic-bezier(.2, 1.25, .35, 1)";
+// Auto-scroll: within this band of the viewport's top or bottom edge, the page
+// scrolls toward the edge, faster the closer the cursor gets.
+const EDGE_PX = 70;
+const EDGE_MAX_SPEED = 18;
 
 export interface SessionRef {
   date: string;
@@ -24,7 +29,8 @@ export interface SessionRef {
 }
 
 export interface DragState extends SessionRef {
-  // The day under the cursor, whether or not it takes the drop.
+  // The target under the cursor (a day, or another target's key), whether or
+  // not it takes the drop.
   overDate: string | null;
   width: number;
 }
@@ -53,16 +59,32 @@ function dateUnder(x: number, y: number): string | null {
   return tile?.dataset.planDate ?? null;
 }
 
+// Where a card dropped on a day lands: the last card of that day, which is the
+// slot the optimistic plan has just given it.
+function daySlot(date: string): { rect: DOMRect | null; index: number } {
+  const slots = document.querySelectorAll<HTMLElement>(`[data-plan-date="${date}"] [data-plan-card]`);
+  return { rect: slots[slots.length - 1]?.getBoundingClientRect() ?? null, index: slots.length - 1 };
+}
+
 export function useSessionDrag({
   canDrop,
   onDrop,
   enabled,
+  targetAt = dateUnder,
+  landingSlot = daySlot,
+  autoScroll = false,
 }: {
-  // Whether a day takes this drag's card. The source day never does.
-  canDrop: (date: string, from: SessionRef) => boolean;
-  // Saves the move. Reject to send the card back to where it came from.
-  onDrop: (from: SessionRef, toDate: string) => Promise<void>;
+  // Whether a target takes this drag's card. The source day never does.
+  canDrop: (target: string, from: SessionRef) => boolean;
+  // Saves the drop. Reject to send the card back to where it came from.
+  onDrop: (from: SessionRef, target: string) => Promise<void>;
   enabled: boolean;
+  // The drop target under a point. Default: a Predicted Week day.
+  targetAt?: (x: number, y: number) => string | null;
+  // Where the carried copy lands, measured after the drop is committed.
+  landingSlot?: (target: string) => { rect: DOMRect | null; index: number };
+  // Scroll the page while the cursor is near the viewport's top or bottom edge.
+  autoScroll?: boolean;
 }) {
   const [drag, setDrag] = useState<DragState | null>(null);
   // The card in flight after the release: hidden in its tile until it lands.
@@ -77,10 +99,11 @@ export function useSessionDrag({
   const suppressClick = useRef(false);
   const posRef = useRef({ x: 0, y: 0, tilt: 0, scale: LIFT_SCALE, lastX: 0 });
   const tiltFrame = useRef(0);
+  const scrollFrame = useRef(0);
   const cleanupRef = useRef<(() => void) | null>(null);
   // Latest props for the window listeners, which live across renders.
-  const latest = useRef({ canDrop, onDrop });
-  latest.current = { canDrop, onDrop };
+  const latest = useRef({ canDrop, onDrop, targetAt, landingSlot });
+  latest.current = { canDrop, onDrop, targetAt, landingSlot };
 
   useEffect(
     () => () => {
@@ -94,6 +117,7 @@ export function useSessionDrag({
     cleanupRef.current?.();
     cleanupRef.current = null;
     cancelAnimationFrame(tiltFrame.current);
+    cancelAnimationFrame(scrollFrame.current);
     document.body.classList.remove("session-dragging");
   }, []);
 
@@ -147,13 +171,13 @@ export function useSessionDrag({
           () => false,
         );
       });
-      const slots = document.querySelectorAll<HTMLElement>(`[data-plan-date="${toDate}"] [data-plan-card]`);
-      const slotRect = slots[slots.length - 1]?.getBoundingClientRect() ?? null;
+      const slot = latest.current.landingSlot(toDate);
+      const slotRect = slot.rect;
       await flyTo(slotRect);
       // The copy waits on the slot until the answer is in: the failure path
       // leaves from there.
       if (await saved) {
-        setSettled({ date: toDate, index: slots.length - 1 });
+        setSettled({ date: toDate, index: slot.index });
         window.setTimeout(() => setSettled(null), 450);
       } else {
         if (slotRect) posRef.current = { ...posRef.current, x: slotRect.left, y: slotRect.top, tilt: 0, scale: 1 };
@@ -197,6 +221,23 @@ export function useSessionDrag({
         if (floatRef.current) floatRef.current.style.transform = floatTransform(pos.x, pos.y, pos.tilt);
       };
 
+      // The page scrolls under a still cursor near an edge, so the target is
+      // looked up again on every scrolled frame, not only on a move.
+      const cursor = { x: e.clientX, y: e.clientY };
+      const edgeScroll = () => {
+        const h = window.innerHeight;
+        const depth = cursor.y < EDGE_PX ? cursor.y - EDGE_PX : cursor.y > h - EDGE_PX ? cursor.y - (h - EDGE_PX) : 0;
+        if (depth !== 0) {
+          const before = window.scrollY;
+          window.scrollBy(0, Math.round((depth / EDGE_PX) * EDGE_MAX_SPEED));
+          if (window.scrollY !== before) {
+            const over = latest.current.targetAt(cursor.x, cursor.y);
+            setDrag((d) => (d && d.overDate !== over ? { ...d, overDate: over } : d));
+          }
+        }
+        scrollFrame.current = requestAnimationFrame(edgeScroll);
+      };
+
       // Levels the card out when the cursor stops, as no more moves arrive.
       const settleTilt = () => {
         const pos = posRef.current;
@@ -207,17 +248,21 @@ export function useSessionDrag({
 
       const onMove = (ev: PointerEvent) => {
         if (ev.pointerId !== press.pointerId) return;
+        cursor.x = ev.clientX;
+        cursor.y = ev.clientY;
+        const targetAtNow = latest.current.targetAt;
         if (!draggingRef.current) {
           if (Math.hypot(ev.clientX - press.startX, ev.clientY - press.startY) < DRAG_THRESHOLD_PX) return;
           draggingRef.current = true;
           suppressClick.current = true;
           posRef.current = { x: press.rect.left, y: press.rect.top, tilt: 0, scale: LIFT_SCALE, lastX: ev.clientX };
           document.body.classList.add("session-dragging");
-          setDrag({ date: press.date, index: press.index, overDate: dateUnder(ev.clientX, ev.clientY), width: press.rect.width });
+          setDrag({ date: press.date, index: press.index, overDate: targetAtNow(ev.clientX, ev.clientY), width: press.rect.width });
           if (!reducedMotion()) tiltFrame.current = requestAnimationFrame(settleTilt);
+          if (autoScroll) scrollFrame.current = requestAnimationFrame(edgeScroll);
         }
         place(ev.clientX, ev.clientY);
-        const over = dateUnder(ev.clientX, ev.clientY);
+        const over = targetAtNow(ev.clientX, ev.clientY);
         setDrag((d) => (d && d.overDate !== over ? { ...d, overDate: over } : d));
       };
 
@@ -228,7 +273,7 @@ export function useSessionDrag({
       };
       const onUp = (ev: PointerEvent) => {
         if (ev.pointerId !== press.pointerId) return;
-        release(dateUnder(ev.clientX, ev.clientY));
+        release(latest.current.targetAt(ev.clientX, ev.clientY));
         // The click, if any, comes right after this event. A release over
         // another element fires none, and the flag must not eat a later click.
         window.setTimeout(() => {
@@ -256,7 +301,7 @@ export function useSessionDrag({
         window.removeEventListener("keydown", onKey, true);
       };
     },
-    [enabled, finish, stopListening],
+    [enabled, autoScroll, finish, stopListening],
   );
 
   // Call first in a card's click handler: true means the click was a drag's.

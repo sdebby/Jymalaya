@@ -227,6 +227,7 @@ export function CoachChat({
   plan,
   tsb,
   attachment,
+  dropHint = null,
   onClearAttachment,
   onPlanUpdated,
 }: {
@@ -234,6 +235,8 @@ export function CoachChat({
   plan: Plan | null;
   tsb: number | null | undefined;
   attachment: CoachAttachment | null;
+  // A completed workout is being carried toward the chat, which takes the drop.
+  dropHint?: { color: string; over: boolean } | null;
   onClearAttachment: () => void;
   onPlanUpdated: () => void;
 }) {
@@ -280,10 +283,13 @@ export function CoachChat({
   // into view and put the cursor in the input so the user can type their question.
   // Attaching a workout IS a request to discuss it, so it turns the context
   // toggle back on rather than silently dropping the attachment on send.
+  // A workout dragged onto the chat is already in view, and a scroll would move
+  // the chip out from under the copy flying onto it.
   useEffect(() => {
     if (attachment) {
-      scrollRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-      inputRef.current?.focus();
+      const dropped = attachment.kind === "workout" && !!attachment.droppedAt;
+      if (!dropped) scrollRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      inputRef.current?.focus({ preventScroll: dropped });
       setIncludeContext((on) => {
         if (!on) saveIncludeContext(true);
         return true;
@@ -452,8 +458,21 @@ export function CoachChat({
     setMessages([greeting()]);
   }
 
+  const droppedAt = attachment?.kind === "workout" ? attachment.droppedAt : undefined;
+  // Like a Predicted Week day taking a plan card: dashed while it can take the
+  // workout, the workout's colour once the cursor is over it.
+  const dropStyle: CSSProperties = dropHint
+    ? dropHint.over
+      ? { border: `1px solid ${dropHint.color}`, boxShadow: `0 0 0 1px ${dropHint.color}, 0 6px 18px rgba(0,0,0,.35)`, background: `linear-gradient(${dropHint.color}14, ${dropHint.color}14), ${C.card}` }
+      : { border: `1px dashed ${C.muted}` }
+    : {};
+
   return (
-    <div style={{ background: C.card, border: `1px solid ${C.cardBorder}`, borderRadius: 3, display: "flex", flexDirection: "column", height: 440 }}>
+    <div
+      data-chat-drop
+      className="chat-drop-zone"
+      style={{ background: C.card, border: `1px solid ${C.cardBorder}`, borderRadius: 3, display: "flex", flexDirection: "column", height: 440, ...dropStyle }}
+    >
       <div style={{ padding: "11px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${C.cardBorder}` }}>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
           <div style={{ width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
@@ -559,7 +578,22 @@ export function CoachChat({
       )}
 
       {attachment && (
-        <div style={{ margin: "0 16px 8px", display: "flex", alignItems: "center", gap: 8, background: C.inner2, border: `1px solid ${C.cardBorder}`, borderRadius: 6, padding: "6px 11px" }}>
+        <div
+          key={droppedAt ?? "attachment"}
+          data-chat-attachment
+          className={droppedAt ? "chat-attachment-dropped" : undefined}
+          style={{
+            margin: "0 16px 8px",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            background: C.inner2,
+            border: `1px solid ${C.cardBorder}`,
+            borderRadius: 6,
+            padding: "6px 11px",
+            ["--settle-color" as string]: DISCIPLINE_COLOR[attachmentSubject(attachment).discipline] ?? C.muted,
+          }}
+        >
           <span style={{ width: 8, height: 8, borderRadius: "50%", background: DISCIPLINE_COLOR[attachmentSubject(attachment).discipline] ?? C.muted, flex: "none" }} />
           <span style={{ fontSize: 11.5, color: C.text, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {attachmentSubject(attachment).label}

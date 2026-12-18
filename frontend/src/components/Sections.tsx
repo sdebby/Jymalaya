@@ -315,10 +315,167 @@ function orderDays(days: PlanDay[], settings: AppSettings) {
     });
 }
 
+// A completed workout's card: in Past Training, on today's Predicted Week tile,
+// and carried under the cursor to the coach chat.
+function WorkoutCardBody({ workout: w }: { workout: WorkoutRow }) {
+  return (
+    <>
+      <div style={{ fontSize: 10, fontWeight: 500, color: "#dfe0e6", lineHeight: 1.25 }}>
+        {w.title || w.discipline}
+      </div>
+      <span style={{ fontSize: 9, color: C.muted2 }}>
+        {w.duration_sec != null ? Math.round(w.duration_sec / 60) : "—"} min · {w.tss != null ? Math.round(w.tss) : "—"} TSS
+      </span>
+    </>
+  );
+}
+
+function workoutCardStyle(w: WorkoutRow): React.CSSProperties {
+  return { background: C.pastInner2, borderLeft: `3px solid ${DISCIPLINE_COLOR[w.discipline] ?? C.muted}`, borderRadius: 2, padding: "5px 7px", display: "flex", flexDirection: "column", gap: 2 };
+}
+
+// While a completed workout is carried: the chat shows it takes the drop, in the
+// workout's colour, and lights up when the cursor is over it.
+export interface ChatDropHint {
+  color: string;
+  over: boolean;
+}
+
+const CHAT_TARGET = "chat";
+const chatAt = (x: number, y: number) => (document.elementFromPoint(x, y)?.closest("[data-chat-drop]") ? CHAT_TARGET : null);
+const canDropOnChat = (target: string) => target === CHAT_TARGET;
+// The chip the drop has just put above the chat input (committed in a flushSync).
+// It sits at the chat's foot, often below the fold: the page then scrolls it
+// into view over the length of the flight, and the copy flies to where the chip
+// will be once the scroll ends.
+const CHAT_SCROLL_MS = 280; // FLY_MS in useSessionDrag
+function chatSlot() {
+  const rect = document.querySelector<HTMLElement>("[data-chat-attachment]")?.getBoundingClientRect() ?? null;
+  if (!rect) return { rect, index: 0 };
+  const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+  const delta = Math.max(0, Math.min(rect.bottom + 16 - window.innerHeight, maxScroll - window.scrollY));
+  if (delta <= 0) return { rect, index: 0 };
+  const from = window.scrollY;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    window.scrollTo(0, from + delta);
+  } else {
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / CHAT_SCROLL_MS);
+      window.scrollTo(0, from + delta * (1 - (1 - t) ** 3));
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  return { rect: new DOMRect(rect.x, rect.y - delta, rect.width, rect.height), index: 0 };
+}
+
+interface WorkoutAt {
+  workout: WorkoutRow;
+  date: string;
+  dayName: string;
+}
+
+// Drag a completed workout into the coach chat: the plan cards' drag (lift,
+// tilt, fly and land), with the chat as the one target. Dropping attaches the
+// workout exactly as its modal's Ask coach does.
+function useWorkoutChatDrag({
+  find,
+  onAskCoach,
+  onHint,
+}: {
+  find: (ref: SessionRef) => WorkoutAt | null;
+  onAskCoach: (a: CoachAttachment) => void;
+  onHint?: (hint: ChatDropHint | null) => void;
+}) {
+  const onDrop = useCallback(
+    async (from: SessionRef) => {
+      const at = find(from);
+      if (!at) throw new Error("workout no longer listed");
+      onAskCoach({ kind: "workout", ...at, droppedAt: Date.now() });
+    },
+    [find, onAskCoach],
+  );
+  const { drag, landing, onPointerDown, consumeDragClick, attachFloat } = useSessionDrag({
+    canDrop: canDropOnChat,
+    onDrop,
+    enabled: true,
+    targetAt: chatAt,
+    landingSlot: chatSlot,
+    autoScroll: true,
+  });
+  // Fixed at the lift, so a refresh under the flight cannot change the copy.
+  const [carried, setCarried] = useState<WorkoutRow | null>(null);
+  useEffect(() => {
+    if (!drag) setCarried(null);
+    else if (drag.index !== DROPPED) {
+      const at = find(drag);
+      if (at) setCarried((c) => c ?? at.workout);
+    }
+  }, [drag, find]);
+  const color = (carried && DISCIPLINE_COLOR[carried.discipline]) || C.form;
+  const lifting = !!drag && drag.index !== DROPPED && !!carried;
+  const over = lifting && drag?.overDate === CHAT_TARGET;
+  useEffect(() => {
+    onHint?.(lifting ? { color, over } : null);
+  }, [lifting, over, color, onHint]);
+
+  // Spread onto a card: press to lift, click (not a drag's) to open it.
+  const cardProps = (date: string, index: number, open: () => void) => {
+    const lifted = drag?.date === date && drag.index === index;
+    const inFlight = landing?.date === date && landing.index === index;
+    return {
+      onPointerDown: (e: React.PointerEvent<HTMLElement>) => onPointerDown(e, { date, index }),
+      onClick: () => {
+        if (consumeDragClick()) return;
+        open();
+      },
+      title: "Click for workout details, drag to the coach chat",
+      // The space it left while the copy is carried; hidden while the copy flies back.
+      liftStyle: (lifted ? { opacity: 0.28, outline: `1px dashed ${C.muted}`, outlineOffset: -1 } : inFlight ? { opacity: 0 } : {}) as React.CSSProperties,
+    };
+  };
+
+  const float =
+    drag && carried
+      ? createPortal(
+          <div
+            ref={attachFloat}
+            style={{
+              ...workoutCardStyle(carried),
+              position: "fixed",
+              left: 0,
+              top: 0,
+              width: drag.width,
+              zIndex: 1000,
+              pointerEvents: "none",
+              transformOrigin: "center",
+              boxShadow: `0 10px 26px rgba(0,0,0,.5), 0 0 14px ${color}55`,
+            }}
+          >
+            <WorkoutCardBody workout={carried} />
+          </div>,
+          document.body,
+        )
+      : null;
+
+  return { cardProps, float };
+}
+
+// A completed workout's card with the drag to the chat on it.
+function DraggableWorkoutCard({ workout, props }: { workout: WorkoutRow; props: ReturnType<ReturnType<typeof useWorkoutChatDrag>["cardProps"]> }) {
+  const { liftStyle, ...handlers } = props;
+  return (
+    <div {...handlers} style={{ ...workoutCardStyle(workout), cursor: "grab", ...liftStyle }}>
+      <WorkoutCardBody workout={workout} />
+    </div>
+  );
+}
+
 // The completed counterpart of PredictedWeek: the last 7 synced days (ending
 // yesterday, so it never overlaps the predicted row). Same layout, but the
 // whole card is painted dark blue to mark it as history.
-export function PastWeek({ workouts, onAskCoach }: { workouts: WorkoutRow[]; onAskCoach: (a: CoachAttachment) => void }) {
+export function PastWeek({ workouts, onAskCoach, onChatDropHint }: { workouts: WorkoutRow[]; onAskCoach: (a: CoachAttachment) => void; onChatDropHint?: (hint: ChatDropHint | null) => void }) {
   const [detail, setDetail] = useState<{ workout: WorkoutRow; date: string; dayName: string } | null>(null);
   const days = useMemo(() => {
     const out: { date: string; dayName: string; dayLong: string; rows: WorkoutRow[] }[] = [];
@@ -336,6 +493,15 @@ export function PastWeek({ workouts, onAskCoach }: { workouts: WorkoutRow[]; onA
     for (const o of out) o.rows = grouped.get(o.date) ?? [];
     return out;
   }, [workouts]);
+  const findWorkout = useCallback(
+    (ref: SessionRef): WorkoutAt | null => {
+      const day = days.find((o) => o.date === ref.date);
+      const workout = day?.rows[ref.index];
+      return day && workout ? { workout, date: day.date, dayName: day.dayLong } : null;
+    },
+    [days],
+  );
+  const { cardProps, float } = useWorkoutChatDrag({ find: findWorkout, onAskCoach, onHint: onChatDropHint });
 
   const title = (
     <>
@@ -378,20 +544,12 @@ export function PastWeek({ workouts, onAskCoach }: { workouts: WorkoutRow[]; onA
                   Rest
                 </div>
               ) : (
-                rows.map((w) => (
-                  <div
+                rows.map((w, i) => (
+                  <DraggableWorkoutCard
                     key={w.activity_id + w.discipline}
-                    onClick={() => setDetail({ workout: w, date, dayName: dayLong })}
-                    title="Click for workout details"
-                    style={{ cursor: "pointer", background: C.pastInner2, borderLeft: `3px solid ${DISCIPLINE_COLOR[w.discipline] ?? C.muted}`, borderRadius: 2, padding: "5px 7px", display: "flex", flexDirection: "column", gap: 2 }}
-                  >
-                    <div style={{ fontSize: 10, fontWeight: 500, color: "#dfe0e6", lineHeight: 1.25 }}>
-                      {w.title || w.discipline}
-                    </div>
-                    <span style={{ fontSize: 9, color: C.muted2 }}>
-                      {w.duration_sec != null ? Math.round(w.duration_sec / 60) : "—"} min · {w.tss != null ? Math.round(w.tss) : "—"} TSS
-                    </span>
-                  </div>
+                    workout={w}
+                    props={cardProps(date, i, () => setDetail({ workout: w, date, dayName: dayLong }))}
+                  />
                 ))
               )}
               <div style={{ marginTop: "auto", fontSize: 9, color: C.muted }}>
@@ -410,6 +568,7 @@ export function PastWeek({ workouts, onAskCoach }: { workouts: WorkoutRow[]; onA
           onClose={() => setDetail(null)}
         />
       )}
+      {float}
     </Card>
   );
 }
@@ -447,13 +606,23 @@ function sessionCardStyle(s: PlanSession, race: boolean): React.CSSProperties {
   };
 }
 
-export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, onMoveSession, locked }: { plan: Plan | null; settings: AppSettings; workouts: WorkoutRow[]; events: RaceEvent[]; onAskCoach: (a: CoachAttachment) => void; onMoveSession: (fromDate: string, sessionIndex: number, toDate: string) => Promise<void>; locked: boolean }) {
+export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, onMoveSession, onChatDropHint, locked }: { plan: Plan | null; settings: AppSettings; workouts: WorkoutRow[]; events: RaceEvent[]; onAskCoach: (a: CoachAttachment) => void; onMoveSession: (fromDate: string, sessionIndex: number, toDate: string) => Promise<void>; onChatDropHint?: (hint: ChatDropHint | null) => void; locked: boolean }) {
   const [detail, setDetail] = useState<PlanAttachment | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   // recommendation is the coach's rest rationale, only set when the athlete
   // trained on a day the plan marked as rest.
   const [override, setOverride] = useState<{ workout: WorkoutRow; date: string; dayName: string; recommendation?: string } | null>(null);
   const byDate = useMemo(() => groupWorkoutsByDate(workouts), [workouts]);
+  // Today's completed workouts go to the chat like Past Training's.
+  const findWorkout = useCallback(
+    (ref: SessionRef): WorkoutAt | null => {
+      const workout = ref.date <= todayISO() ? byDate.get(ref.date)?.[ref.index] : undefined;
+      const day = plan?.days.find((x) => x.date === ref.date);
+      return workout && day ? { workout, date: ref.date, dayName: day.day_name } : null;
+    },
+    [byDate, plan],
+  );
+  const workoutDrag = useWorkoutChatDrag({ find: findWorkout, onAskCoach, onHint: onChatDropHint });
   // A race day comes from the events, not the plan: Claude's session title is
   // free text. Two events on one date keep the first.
   const raceByDate = useMemo(() => {
@@ -649,20 +818,12 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                   added to recovery day
                 </span>
               )}
-              {actual.map((w) => (
-                <div
+              {actual.map((w, i) => (
+                <DraggableWorkoutCard
                   key={w.activity_id + w.discipline}
-                  onClick={() => setOverride({ workout: w, date: d.date, dayName: d.day_name, recommendation: isRest ? recommendation : undefined })}
-                  title="Click for workout details"
-                  style={{ cursor: "pointer", background: C.pastInner2, borderLeft: `3px solid ${DISCIPLINE_COLOR[w.discipline] ?? C.muted}`, borderRadius: 2, padding: "5px 7px", display: "flex", flexDirection: "column", gap: 2 }}
-                >
-                  <div style={{ fontSize: 10, fontWeight: 500, color: "#dfe0e6", lineHeight: 1.25 }}>
-                    {w.title || w.discipline}
-                  </div>
-                  <span style={{ fontSize: 9, color: C.muted2 }}>
-                    {w.duration_sec != null ? Math.round(w.duration_sec / 60) : "—"} min · {w.tss != null ? Math.round(w.tss) : "—"} TSS
-                  </span>
-                </div>
+                  workout={w}
+                  props={workoutDrag.cardProps(d.date, i, () => setOverride({ workout: w, date: d.date, dayName: d.day_name, recommendation: isRest ? recommendation : undefined }))}
+                />
               ))}
               {hasActual && (
                 <span style={{ fontSize: 8.5, color: C.muted2, textTransform: "uppercase", letterSpacing: ".05em" }}>
@@ -757,6 +918,7 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
           </div>,
           document.body,
         )}
+      {workoutDrag.float}
       {detail && (
         <SessionModal
           session={detail.session}

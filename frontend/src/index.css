@@ -146,7 +146,8 @@ body {
   }
 }
 
-/* Dragging a planned session (Predicted Week): the whole page keeps the grabbing
+/* Dragging a planned session (Predicted Week) or a completed workout (to the
+   coach chat): the whole page keeps the grabbing
    cursor and no text gets selected on the way. The floating card, the day tiles
    and the flights are in useSessionDrag / PredictedWeek. */
 body.session-dragging,
@@ -177,11 +178,39 @@ body.session-dragging [data-plan-refused="true"] * {
     box-shadow: 0 0 0 0 transparent;
   }
 }
+/* A completed workout dragged into the coach chat: the chat card lights up as
+   the target, and the attachment chip stays hidden while the carried copy flies
+   onto it (the fly is 280 ms, FLY_MS in useSessionDrag), then settles. */
+.chat-drop-zone {
+  transition: box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+.chat-attachment-dropped {
+  animation: chat-attachment-land 0.42s ease-out 0.28s backwards;
+}
+@keyframes chat-attachment-land {
+  0% {
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+    transform: scale(1.02);
+    box-shadow: 0 0 0 2px var(--settle-color, #5794f2);
+  }
+  55% {
+    transform: scale(0.995);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .plan-day-tile {
+  .plan-day-tile,
+  .chat-drop-zone {
     transition: none;
   }
-  .plan-session-settled {
+  .plan-session-settled,
+  .chat-attachment-dropped {
     animation: none;
   }
 }

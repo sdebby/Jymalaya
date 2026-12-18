@@ -256,6 +256,9 @@ export interface WorkoutAttachment {
   workout: WorkoutRow;
   date: string;
   dayName: string;
+  // Set when the card was dragged onto the chat (Date.now()): the chip waits
+  // for the carried copy to land, and the chat does not scroll under it.
+  droppedAt?: number;
 }
 
 //   season_week — one week of the season plan, from its week panel. date is the

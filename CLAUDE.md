@@ -125,9 +125,9 @@ See the decisions bullet below.
 
 Also built (2026-11-01): **drag a planned workout to another day** -- a session
 card in the Predicted Week panel is carried under the cursor to another day and
-saved as a requested day. See the decisions bullet below. Dragging a card into
-the coach chat is **not** planned -- the attach-to-chat button already covers
-that.
+saved as a requested day. See the decisions bullet below. A planned card does
+not go into the chat by drag (its attach-to-chat button covers that); a
+completed workout does, since 2026-12-18 (below).
 
 Also built (2026-11-06): **Garmin's official Personal API** for workouts, HRV,
 resting HR and the avatar, with each workout's FIT file decoded into 5 s samples
@@ -184,6 +184,11 @@ completed-workout modal. See the decisions bullet below.
 Also built (2026-11-21): **a workout sent to the coach chat carries its full
 recorded data** -- the streams, laps, zones, ratings and analysis the modal
 shows, as compact text in the coach's context. See the decisions bullet below.
+
+Also built (2026-12-18): **drag a completed workout into the coach chat** --
+a Past Training card (or today's completed card on the Predicted Week) is
+carried with the plan cards' animation and dropped on the chat, which attaches
+it as Ask coach does. See the decisions bullet below.
 
 ## Authoritative spec
 
@@ -1280,6 +1285,30 @@ Row order lives in `frontend/src/App.tsx`.
   day in intervals.icu and on the watch, since nothing records what was sent. The
   athlete sends it again from the new day and removes the old entry there.
   `tests/test_plan_move_route.py` pins the route.
+- **Dragging a workout into the chat (2026-12-18, the athlete's ask)**:
+  `useWorkoutChatDrag` in `Sections.tsx`, on Past Training's cards and the
+  completed cards on the Predicted Week's tiles, over the same
+  `useSessionDrag`, which gained `targetAt`, `landingSlot` and `autoScroll`
+  options (defaults: the day tiles, unchanged for plan cards). Things easy to
+  re-break:
+  (1) **A drop is Ask coach**: the same `WorkoutAttachment`, plus `droppedAt`,
+  so the chat sends the workout's full data exactly as before. Nothing backend.
+  (2) **The chat is the only target** (`data-chat-drop` on the chat card); a
+  plan card dropped there flies back, and a workout dropped anywhere else flies
+  back to its day. The workout is copied, never moved: its card stays in the
+  week.
+  (3) **The chip is the landing slot** (`data-chat-attachment`), committed in
+  the hook's `flushSync`. It sits at the chat's foot, often below the fold, so
+  `chatSlot` scrolls it into view over the flight (280 ms, FLY_MS) and aims at
+  where it will be. The chip stays hidden until the copy lands
+  (`.chat-attachment-dropped`, delayed by FLY_MS) and then settles; a dropped
+  attachment skips the chat's own scroll and focuses with `preventScroll`,
+  which would otherwise move the chip under the copy.
+  (4) **The drop hint is lifted**: each panel reports `ChatDropHint` (colour,
+  over) to `App`, which hands it to `CoachChat`: dashed while a workout is
+  carried, the workout's colour when the cursor is over the chat, like a day
+  tile taking a plan card. The page scrolls near the viewport edges while a
+  workout is carried (`autoScroll`), since the chat is two panels down.
 - **Workout stream graphs (2026-11-06)**: `WorkoutModal` fetches
   `GET /api/workouts/{id}/streams` (`workout_streams` in
   `app/analysis_service.py`: the stored FIT samples through `bucket_stream`, the
@@ -1747,7 +1776,8 @@ container stack; plan changes that survive a re-sync (athlete-requested
 days); Send to device through intervals.icu; the event Participating toggle;
 the HRV / Resting HR trend cards; the Season plan (event and fitness);
 dragging a plan card between days; the workout stream graphs; settings
-changed from the coach chat; the Garmin Training Effect dials; the
+changed from the coach chat; dragging a completed workout into the chat;
+the Garmin Training Effect dials; the
 workout RPE and feel tiles; and the activity class picking season-plan
 defaults and capping quality sessions.
 
