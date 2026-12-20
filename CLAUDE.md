@@ -915,14 +915,23 @@ Row order lives in `frontend/src/App.tsx`.
   cached plan locally and makes no Claude call.
   Thinking is explicitly disabled on every call — on Sonnet 5, omitting the
   `thinking` parameter silently enables adaptive thinking and can exhaust
-  max_tokens before any JSON is emitted. **The coach chat runs on Sonnet 5.5
-  (2026-09-30, `ANTHROPIC_COACH_MODEL`, default `claude-sonnet-5-5`); plan and
-  analysis stay on `ANTHROPIC_MODEL`.** Sonnet 5.5 rejects
+  max_tokens before any JSON is emitted. **Three model settings (2026-12-20):
+  the plan on `ANTHROPIC_MODEL`, the workout analysis on
+  `ANTHROPIC_ANALYSIS_MODEL` (falls back to `ANTHROPIC_MODEL`), both Sonnet 5.5
+  at medium effort; the coach chat on Haiku 5.5 (`ANTHROPIC_COACH_MODEL`,
+  default `claude-haiku-5-5`; it was Sonnet 5.5 from 2026-09-30).** The
+  athlete's call after `scripts/compare_models.py` ran all three setups on live
+  data: Haiku cost about 1/20 per chat turn with answers on par, but its
+  analysis was shallower and wrote paces in seconds (rule P8), so the analysis
+  stayed on Sonnet; Sonnet at `low` effort saved nothing, the cost being
+  mostly the prompt. Haiku in the chat may ask to confirm a plan edit where
+  Sonnet called the tool at once. Sonnet 5.5 rejects
   `thinking: {"type": "disabled"}` with a 400, so `_thinking_off(model)` sends
-  `{"type": "between_tools"}` for it (and `disabled` for every other model) on
+  `{"type": "between_tools"}` for it (and `disabled` for every other model,
+  Haiku 5.5 included, which in turn 400s on `between_tools`) on
   all three calls; between_tools also 400s at `xhigh`/`max`, so
   `_effort_kwargs` sends those as `high`. Tunables in `.env` (see `.env.example`):
-  `ANTHROPIC_MODEL`, `ANTHROPIC_COACH_MODEL`, `ANTHROPIC_EFFORT`
+  `ANTHROPIC_MODEL`, `ANTHROPIC_ANALYSIS_MODEL`, `ANTHROPIC_COACH_MODEL`, `ANTHROPIC_EFFORT`
   (output_config.effort; unset = API default "high"), `ANTHROPIC_PLAN_MAX_TOKENS`,
   `ANTHROPIC_COACH_MAX_TOKENS`.
   Full request/response debug logging runs under the `jymalaya.*` logger

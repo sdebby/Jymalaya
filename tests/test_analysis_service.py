@@ -99,7 +99,7 @@ def test_analysis_is_generated_and_cached(env):
     assert out["form_context"] == "Solid aerobic hour."
     assert len(env.messages.calls) == 1
     # Up-front thinking is off on every Claude call in this repo.
-    assert env.messages.calls[0]["thinking"] == claude._thinking_off(claude.MODEL)
+    assert env.messages.calls[0]["thinking"] == claude._thinking_off(claude.ANALYSIS_MODEL)
 
     meta = out["_meta"]
     assert meta["activity_id"] == "12345"

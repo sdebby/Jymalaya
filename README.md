@@ -184,7 +184,7 @@ image. `.env.example` documents each key:
 | --- | --- |
 | `GARMIN_PERSONAL_API_KEY` | workouts, HRV, resting HR, sleep (required) |
 | `ANTHROPIC_API_KEY` | plan, coach chat, workout analysis (required) |
-| `ANTHROPIC_MODEL`, `ANTHROPIC_COACH_MODEL` | Claude models for plan/analysis and for the chat |
+| `ANTHROPIC_MODEL`, `ANTHROPIC_ANALYSIS_MODEL`, `ANTHROPIC_COACH_MODEL` | Claude models for the plan, the workout analysis and the chat |
 | `GARMIN_EMAIL`, `GARMIN_PASSWORD` | VO2max (optional) |
 | `INTERVALS_API_KEY` | Send to device (optional) |
 | `INFLUXDB_*` | database connection and first-start credentials |

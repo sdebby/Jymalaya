@@ -1,9 +1,10 @@
 """
 Claude API client for the recommendation engine and coach chat.
 
-Model: ANTHROPIC_MODEL in .env for plan generation and workout analysis
-(defaults to claude-sonnet-4-6 -- the athlete picked Sonnet for speed/cost);
-ANTHROPIC_COACH_MODEL for the coach chat (defaults to claude-sonnet-5-5).
+Model: ANTHROPIC_MODEL in .env for plan generation (defaults to
+claude-sonnet-4-6 -- the athlete picked Sonnet for speed/cost);
+ANTHROPIC_ANALYSIS_MODEL for the workout analysis (defaults to ANTHROPIC_MODEL);
+ANTHROPIC_COACH_MODEL for the coach chat (defaults to claude-haiku-5-5).
 The API key comes from ANTHROPIC_API_KEY in .env -- we .strip() it so a stray
 leading space in the file doesn't corrupt auth.
 
@@ -58,9 +59,12 @@ ANALYSIS_MAX_TOKENS = _env_int("ANTHROPIC_ANALYSIS_MAX_TOKENS", 4000)
 # The season plan's read of the coach instructions: a short JSON object.
 SEASON_INSTRUCTIONS_MAX_TOKENS = _env_int("ANTHROPIC_SEASON_INSTRUCTIONS_MAX_TOKENS", 1200)
 
-# The coach chat runs on Sonnet 5.5 (ANTHROPIC_COACH_MODEL); plan generation and
-# workout analysis stay on MODEL.
-COACH_MODEL = (os.getenv("ANTHROPIC_COACH_MODEL") or "").strip() or "claude-sonnet-5-5"
+# The coach chat runs on Haiku 5.5 (ANTHROPIC_COACH_MODEL; 2026-12-20, the
+# athlete's call after scripts/compare_models.py: about 20x cheaper per turn,
+# answers on par). The workout analysis has its own setting and falls back to
+# MODEL; season instructions stay on MODEL.
+COACH_MODEL = (os.getenv("ANTHROPIC_COACH_MODEL") or "").strip() or "claude-haiku-5-5"
+ANALYSIS_MODEL = (os.getenv("ANTHROPIC_ANALYSIS_MODEL") or "").strip() or MODEL
 
 # See module docstring: without this, Sonnet 5 defaults to adaptive thinking
 # and can exhaust max_tokens before emitting any text.
@@ -612,7 +616,7 @@ def generate_analysis(payload: dict) -> dict:
     log.debug(
         "<<< Claude request (workout analysis) model=%s max_tokens=%d thinking=off "
         "effort=%s\n--- system ---\n%s\n--- user ---\n%s",
-        MODEL,
+        ANALYSIS_MODEL,
         ANALYSIS_MAX_TOKENS,
         EFFORT or "(default)",
         system,
@@ -620,12 +624,12 @@ def generate_analysis(payload: dict) -> dict:
     )
     try:
         resp = client.messages.create(
-            model=MODEL,
+            model=ANALYSIS_MODEL,
             max_tokens=ANALYSIS_MAX_TOKENS,
-            thinking=_thinking_off(MODEL),
+            thinking=_thinking_off(ANALYSIS_MODEL),
             system=system,
             messages=[{"role": "user", "content": user}],
-            **_effort_kwargs(MODEL),
+            **_effort_kwargs(ANALYSIS_MODEL),
         )
     except anthropic.APIError as e:
         raise ClaudeError(f"Claude API error analyzing workout: {e}") from e
