@@ -19,7 +19,7 @@ import copy
 import json
 from datetime import datetime, timezone
 
-from app import plan_requests
+from app import plan_requests, prescribed
 from app.config import ROOT
 from app.models import PlanSessionEdit
 
@@ -57,6 +57,7 @@ def _save_plan(plan: dict, dates: list[str], note: str | None, by: str = "coach"
     LATEST_FILE.parent.mkdir(parents=True, exist_ok=True)
     LATEST_FILE.write_text(json.dumps(plan, indent=2), encoding="utf-8")
     plan_requests.pin_days(plan, dates, note)
+    prescribed.record_plan(plan)
 
 
 def _find_day(plan: dict, date: str) -> dict:

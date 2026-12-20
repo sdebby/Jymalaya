@@ -100,3 +100,19 @@ def _fresh_weather_cache(monkeypatch):
     from app.weather import openmeteo
 
     monkeypatch.setattr(openmeteo, "_CACHE", {})
+
+
+@pytest.fixture(autouse=True)
+def _isolated_prescribed(tmp_path, monkeypatch):
+    """
+    Every plan write copies its days into the prescribed-session ledger, and the
+    plan payload reads it back. Point the ledger and the athlete's links at temp
+    files, never ask storage whether today has a workout, and start with an
+    empty target-hit cache, so no test touches the athlete's data/ or InfluxDB.
+    """
+    from app import compliance, prescribed
+
+    monkeypatch.setattr(prescribed, "PRESCRIBED_FILE", tmp_path / "prescribed_sessions.json")
+    monkeypatch.setattr(prescribed, "LINKS_FILE", tmp_path / "prescribed_links.json")
+    monkeypatch.setattr(prescribed, "_workout_logged_on", lambda day: False)
+    compliance.clear_cache()

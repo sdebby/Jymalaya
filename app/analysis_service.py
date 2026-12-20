@@ -93,6 +93,41 @@ def _fetch_detail(repo: InfluxRepo, workout: dict) -> tuple[dict | None, list[di
     return stream, laps, planned
 
 
+def _prescribed_block(activity_id: str) -> dict | None:
+    """
+    The session Jymalaya's plan prescribed for this workout, with its status
+    and target hit (app/compliance.py), or None when nothing prescribed matched
+    it. Best effort: a failure analyzes the workout without it.
+    """
+    from app import compliance
+
+    try:
+        found = compliance.prescription_for(activity_id)
+    except Exception:
+        log.warning("Could not match %s to a prescribed session", activity_id, exc_info=True)
+        return None
+    match = (found or {}).get("match")
+    if not match:
+        return None
+    return {
+        "date": match["date"],
+        "status": match["status"],
+        "linked_by_athlete": found.get("source") == "manual",
+        "session": match["session"],
+        "target_hit": match["target_hit"],
+    }
+
+
+def forget_analysis(activity_id: str) -> None:
+    """Drop a cached analysis (its prescribed session was re-linked)."""
+    try:
+        _path(activity_id).unlink()
+    except FileNotFoundError:
+        pass
+    except OSError:
+        log.warning("Could not delete the cached analysis for %s", activity_id, exc_info=True)
+
+
 def analyze_workout(activity_id: str, *, force: bool = False, trigger: str = "manual") -> dict:
     """
     Analyze one completed workout, returning the cached result unless `force`.
@@ -123,6 +158,7 @@ def analyze_workout(activity_id: str, *, force: bool = False, trigger: str = "ma
         laps=laps,
         planned_workout=planned,
         derived_metrics=derived,
+        prescribed_session=_prescribed_block(activity_id),
     )
     analysis = generate_analysis(payload)
 

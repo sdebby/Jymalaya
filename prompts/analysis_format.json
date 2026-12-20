@@ -2,7 +2,7 @@
   "plan_adherence": {
     "had_structured_workout": false,
     "verdict": "on target | over-cooked | under-cooked | not comparable",
-    "detail": "how execution compared to the prescribed steps, or why it is not comparable"
+    "detail": "how execution compared to the prescribed session, segment by segment, or why it is not comparable"
   },
   "what_went_well": [],
   "what_to_improve": [],

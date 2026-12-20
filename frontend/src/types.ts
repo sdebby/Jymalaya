@@ -214,6 +214,47 @@ export interface WorkoutStreams {
   power_zones: Record<string, number> | null;
 }
 
+// The session Jymalaya's plan prescribed for a completed workout, matched in
+// code (or linked by the athlete), from GET /workouts/{id}/prescribed.
+export interface PrescribedSegmentHit {
+  segment?: string;
+  zone?: string;
+  planned_min?: number;
+  done_min?: number;
+  target?: string;
+  average?: string;
+  in_target_pct: number | null;
+}
+
+export interface PrescribedTargetHit {
+  status: "ok" | "not_applicable";
+  pct?: number;
+  reason?: string;
+  segments?: PrescribedSegmentHit[];
+}
+
+export interface WorkoutPrescription {
+  activity_id: string;
+  // manual: the athlete's own link (a session, or "not a planned session");
+  // auto: matched in code.
+  source: "auto" | "manual";
+  match: {
+    date: string;
+    session_index: number;
+    session: PlanSession;
+    status: "completed" | "modified";
+    target_hit: PrescribedTargetHit;
+  } | null;
+  candidates: {
+    date: string;
+    session_index: number;
+    discipline?: string;
+    title?: string;
+    duration_min?: number;
+    taken_by?: string | null;
+  }[];
+}
+
 export interface WorkoutAnalysis {
   plan_adherence?: {
     had_structured_workout?: boolean;

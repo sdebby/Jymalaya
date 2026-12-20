@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Path, Query
+from pydantic import BaseModel, Field
+
+from app import compliance, prescribed
 
 from app.ai.claude import ClaudeError
 from app.analysis_service import (
@@ -10,6 +13,7 @@ from app.analysis_service import (
     DetailNotStored,
     analyze_workout,
     cached_analysis,
+    forget_analysis,
     workout_streams,
 )
 
@@ -61,3 +65,57 @@ def post_workout_analysis(
         raise HTTPException(status_code=404, detail=str(e)) from e
     except ClaudeError as e:
         raise HTTPException(status_code=503, detail=str(e)) from e
+
+
+@router.get("/workouts/{activity_id}/prescribed")
+def get_workout_prescribed(activity_id: str = ActivityId):
+    """
+    The session the plan prescribed for this workout (matched in code, or by
+    the athlete), its status and target hit, and the sessions within two days
+    the athlete could link it to instead.
+    """
+    found = compliance.prescription_for(activity_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"No stored workout with activity_id {activity_id}.")
+    return found
+
+
+class PrescribedLink(BaseModel):
+    date: str | None = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    session_index: int | None = Field(None, ge=0)
+    none: bool = False
+
+
+@router.put("/workouts/{activity_id}/prescribed")
+def put_workout_prescribed(body: PrescribedLink, activity_id: str = ActivityId):
+    """
+    Link the workout to a prescribed session by hand ({date, session_index}),
+    or mark it as not a planned session ({none: true}). The cached analysis is
+    dropped, since it was judged against the old match.
+    """
+    if body.none:
+        link: dict | str = "none"
+    else:
+        if body.date is None or body.session_index is None:
+            raise HTTPException(status_code=422, detail="Give date and session_index, or none: true.")
+        sessions = (prescribed.load_ledger().get(body.date) or {}).get("sessions") or []
+        if body.session_index >= len(sessions):
+            raise HTTPException(status_code=404, detail="No prescribed session at that date and index.")
+        link = {"date": body.date, "session_index": body.session_index}
+    found = compliance.prescription_for(activity_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"No stored workout with activity_id {activity_id}.")
+    prescribed.set_link(activity_id, link)
+    forget_analysis(activity_id)
+    return compliance.prescription_for(activity_id)
+
+
+@router.delete("/workouts/{activity_id}/prescribed")
+def delete_workout_prescribed(activity_id: str = ActivityId):
+    """Forget the athlete's own link: the workout is matched automatically again."""
+    prescribed.set_link(activity_id, None)
+    forget_analysis(activity_id)
+    found = compliance.prescription_for(activity_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"No stored workout with activity_id {activity_id}.")
+    return found

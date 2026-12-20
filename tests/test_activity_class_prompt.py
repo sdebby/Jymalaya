@@ -19,9 +19,10 @@ def _rule(n: int) -> str:
     return m.group(0)
 
 
-def test_rule_34_is_appended_last():
+def test_rule_34_follows_rule_33_with_nothing_renumbered():
+    # Rule 35 (prescribed vs done) was appended after it.
     numbers = [int(n) for n in re.findall(r"^(\d+)\. ", PROMPT, re.M)]
-    assert numbers == list(range(1, 35))
+    assert numbers == list(range(1, 36))
 
 
 def test_rule_34_names_the_bands_and_what_outranks_it():

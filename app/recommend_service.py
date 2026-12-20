@@ -20,7 +20,7 @@ import logging
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
-from app import plan_requests
+from app import plan_requests, prescribed
 from app.ai.claude import generate_plan
 from app.ai.prompt_builder import build_plan_payload
 from app.metrics import load_trend
@@ -365,6 +365,15 @@ def run_recommendation(trigger: str = "manual", keep_requests: bool = True) -> d
 
     LATEST_FILE.parent.mkdir(parents=True, exist_ok=True)
     LATEST_FILE.write_text(json.dumps(plan, indent=2), encoding="utf-8")
+    # Kept after this plan moves on, so a workout is judged against what was asked.
+    prescribed.record_plan(
+        plan,
+        done_today=any(
+            w.get("date") == payload.get("today_date")
+            for w in payload.get("last_7_days_workouts") or []
+            if isinstance(w, dict)
+        ),
+    )
     if not keep_requests:
         plan_requests.clear_requests()
 

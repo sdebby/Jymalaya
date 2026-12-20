@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
+from app import prescribed
 from app.analysis_service import clear_analyses
 from app.influx.client import InfluxRepo
 from app.plan_requests import clear_requests
@@ -19,8 +20,8 @@ def delete_all_data():
     Wipe every point in the InfluxDB bucket (workouts and their FIT detail,
     daily_load, vo2max, recovery, goals, athlete_profile mirror), the cached
     plan file, the plan
-    changes the athlete asked the coach for, the season plan, and every cached
-    workout analysis.
+    changes the athlete asked the coach for, the season plan, every cached
+    workout analysis, and the prescribed-session ledger with its links.
     The athlete profile and the training schedule are NOT touched.
     """
     repo = InfluxRepo()
@@ -49,4 +50,6 @@ def delete_all_data():
         "plan_requests": requests,
         "season_plan": season,
         "analyses": clear_analyses(),
+        # What earlier plans prescribed, and the athlete's links to it.
+        "prescribed_sessions": prescribed.clear(),
     }

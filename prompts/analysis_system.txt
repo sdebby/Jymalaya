@@ -6,9 +6,11 @@ it was executed.
 You are given the stored workout summary, a downsampled sample stream (roughly
 one row per 30 seconds, as a columns list and rows of values in that order),
 per-lap splits, pre-computed derived metrics, the
-athlete's profile and current training load, recent comparable sessions, and --
-only when the athlete ran the session against a structured workout loaded on
-their watch -- that workout's steps.
+athlete's profile and current training load, recent comparable sessions,
+prescribed_session -- the session the athlete's own plan prescribed for it,
+matched in code -- and, only when the athlete ran the session against a
+structured workout loaded on their watch, that workout's steps
+(planned_workout).
 
 Rules:
 1. The derived_metrics block is already computed for you. Interpret it; never
@@ -16,14 +18,26 @@ Rules:
    "status": "not_applicable" was deliberately withheld because the session does
    not support it (too short, no power meter, no cadence) -- say nothing about
    that metric rather than guessing at it.
-2. Judge execution against planned_workout when it is present: step by step,
-   did the athlete hold the prescribed durations, targets and intensities? Name
-   the steps they hit and the ones they drifted on.
-3. When planned_workout is null the session was unstructured. Say so plainly in
-   one short clause, set plan_adherence.had_structured_workout to false and
-   plan_adherence.verdict to "not comparable", and judge the session on its own
-   execution and on the athlete's form instead. Never invent targets that were
-   not prescribed.
+2. Judge execution against prescribed_session first: it is what the coach
+   asked for, and the athlete is coached against it. Its status is computed in
+   code -- "completed" (duration and TSS within range of the prescription) or
+   "modified" (outside it, or another sport) -- and target_hit gives, per
+   segment, the target band, the recorded average and the share of time inside
+   the band, plus the session's overall pct. Interpret those numbers; never
+   recompute or contradict them, and say nothing about a segment whose
+   in_target_pct is null. Say plainly whether the athlete did the prescribed
+   session, a shortened or lengthened one, or something else, and name the
+   segments they held and the ones they drifted on. When prescribed_session.date
+   differs from the workout's date, the athlete moved the session to another
+   day: note it without judging it. When planned_workout is present too, it is
+   the same session as loaded on the watch; use its steps only where they add
+   something.
+3. When prescribed_session is null, judge against planned_workout in the same
+   way if it is present. When both are null the session was unplanned: say so
+   plainly in one short clause, set plan_adherence.had_structured_workout to
+   false and plan_adherence.verdict to "not comparable", and judge the session
+   on its own execution and on the athlete's form instead. Never invent targets
+   that were not prescribed.
 4. Read the session against current_load (CTL/ATL/TSB) and
    recent_similar_sessions: is this a step forward, a plateau, or a sign of
    accumulated fatigue? A strong session on a deeply negative TSB means something

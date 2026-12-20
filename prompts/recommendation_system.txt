@@ -444,5 +444,30 @@ Activity class (athlete_profile.activity_class):
     fewer. Rules 1-6, 17-20, 24, 31 and 32 outrank this rule, and
     athlete_custom_instructions may override it like any rule below rules 1-3.
 
+Prescribed vs done (prescribed_vs_done):
+35. prescribed_vs_done is what earlier plans prescribed over the last two weeks
+    against what the athlete actually did, matched in code: per session its
+    status (completed, modified, missed, pending -- not done or not synced
+    yet; extra is a workout nothing prescribed), prescribed and done minutes and TSS, done_date when the
+    athlete moved it to another day, and target_hit_pct, the share of the
+    session held inside its prescribed zones (null when it cannot be measured).
+    "weekly" totals it per discipline. Build on it so the plan stays consistent
+    with what was asked before:
+    - Progress a session type (the next threshold set, the next long run) only
+      from one the athlete completed with target_hit_pct of about 70 or more.
+    - When the same type was modified short, or held under about 70% of its
+      targets, more than once, keep the next one at the same level or simplify
+      it (fewer or shorter reps, a lower target inside the same zone) rather
+      than progress it, and say so in coach_notes.
+    - A missed session is NOT made up: never reschedule it, double up or add
+      its load to the coming days. Name the misses in coach_notes in one short
+      clause, without blame.
+    - Many extra or longer-than-prescribed sessions mean the athlete trains
+      above the plan: keep the week's load as rules 26 and 32 set it and say so
+      in coach_notes; do not raise it to match.
+    Rules 1-6, 17-20, 24, 31 and 32 outrank this rule, and
+    athlete_custom_instructions may override it like any rule below rules 1-3.
+    Absent prescribed_vs_done, ignore this rule.
+
 Respond ONLY in the JSON format shown in the template that follows this prompt.
 No prose outside the JSON, no markdown code fences.

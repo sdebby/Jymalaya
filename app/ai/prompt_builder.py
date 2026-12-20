@@ -489,6 +489,21 @@ def build_plan_payload(include_athlete_requests: bool = True) -> dict:
         ],
     }
 
+    # What the plan prescribed over the last two weeks against what was done
+    # (rule 35), matched in code. Absent until the ledger holds a day in the
+    # window, like recent_race.
+    from app import compliance
+
+    done_vs_asked = compliance.window()
+    if done_vs_asked:
+        payload["prescribed_vs_done"] = {
+            **done_vs_asked,
+            "sessions": [
+                {k: v for k, v in r.items() if k != "activity_id" and v is not None}
+                for r in done_vs_asked["sessions"]
+            ],
+        }
+
     # Days the athlete asked the coach to change (rule 24): fixed input the rest
     # of the week is planned around. Absent when there are none, like
     # recent_race; recommend_service copies them back over Claude's output.
@@ -629,6 +644,7 @@ def build_analysis_payload(
     laps: list[dict],
     planned_workout: dict | None,
     derived_metrics: dict,
+    prescribed_session: dict | None = None,
 ) -> dict:
     """
     The data package for a single-workout analysis (PRD section 7.9).
@@ -658,6 +674,10 @@ def build_analysis_payload(
             "tsb": load.get("tsb"),
         },
         "recent_similar_sessions": _similar_sessions(history, workout),
+        # The session Jymalaya's own plan prescribed for this day, matched in
+        # code (app/compliance.py), with its status and target hit. Null when
+        # nothing prescribed matched the workout.
+        "prescribed_session": prescribed_session,
         "planned_workout": planned_workout,
         "derived_metrics": derived_metrics,
         "laps": laps,
@@ -718,6 +738,41 @@ def build_general_coach_context() -> str:
         "again. You have no tools this turn, so you cannot change their plan; "
         "if they ask for a plan change, say the same thing."
     )
+
+
+def _prescribed_vs_done_lines(block: dict | None) -> str:
+    """
+    The plan payload's prescribed_vs_done as compact text for the coach: one
+    CSV row per prescribed session (and extra workout), then one line per week.
+    "" when the block is absent.
+    """
+    if not block or not block.get("sessions"):
+        return ""
+    cols = (
+        "date", "discipline", "title", "status", "prescribed_min", "prescribed_tss",
+        "done_min", "done_tss", "done_date", "target_hit_pct",
+    )
+    lines = [
+        f"Prescribed vs done ({block.get('from')} to {block.get('to')}; status is "
+        "completed, modified, missed, pending (not done or not synced yet) or extra; target_hit_pct is the share of the "
+        "session held inside its prescribed zones, computed in code; a missed "
+        "session is only noted, never made up):",
+        ",".join(cols),
+    ]
+    for r in block["sessions"]:
+        lines.append(",".join(
+            "" if r.get(c) is None else str(r[c]).replace(",", ";") for c in cols
+        ))
+    for week in block.get("weekly") or []:
+        parts = []
+        for d, t in week["disciplines"].items():
+            counts = ", ".join(f"{t[k]} {k}" for k in ("completed", "modified", "missed", "extra") if t[k])
+            parts.append(
+                f"{d} {t['done_tss']}/{t['planned_tss']} TSS, "
+                f"{t['done_min']}/{t['planned_min']} min ({counts})"
+            )
+        lines.append(f"Week of {week['week_start']}, done/prescribed: " + "; ".join(parts) + ".")
+    return "\n".join(lines) + "\n"
 
 
 def build_coach_context() -> str:
@@ -940,6 +995,7 @@ def build_coach_context() -> str:
         f"Current form: Fitness/CTL {load.get('ctl')}, Fatigue/ATL {load.get('atl')}, "
         f"Form/TSB {load.get('tsb')}.\n"
         f"Last 4 weeks TSS: {payload['last_4_weeks_summary']['weekly_tss']}.\n"
+        f"{_prescribed_vs_done_lines(payload.get('prescribed_vs_done'))}"
         f"{trend_line}"
         f"{reduction_line}"
         f"Week limits: max {payload['schedule_constraints'].get('max_training_days_per_week')} "

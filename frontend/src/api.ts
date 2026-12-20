@@ -1,6 +1,6 @@
 // Thin REST client. All calls go through the Vite proxy at /api -> :8080.
 
-import type { AthleteProfile, AthleteProfileIn, DeviceSendResult, RaceEvent, RaceEventIn, LoadRow, Plan, PlanRequest, RecoveryRow, SeasonChoice, SeasonPlan, SeasonPlanIn, SeasonSettingsIn, SeasonSplit, SeasonSplitAction, SeasonWeekAction, SyncStatus, Vo2maxRow, Weather, WeeklySchedule, WorkoutAnalysis, WorkoutRow, WorkoutStreams } from "./types";
+import type { AthleteProfile, AthleteProfileIn, DeviceSendResult, RaceEvent, RaceEventIn, LoadRow, Plan, PlanRequest, RecoveryRow, SeasonChoice, SeasonPlan, SeasonPlanIn, SeasonSettingsIn, SeasonSplit, SeasonSplitAction, SeasonWeekAction, SyncStatus, Vo2maxRow, Weather, WeeklySchedule, WorkoutAnalysis, WorkoutPrescription, WorkoutRow, WorkoutStreams } from "./types";
 
 const BASE = "/api";
 
@@ -210,6 +210,38 @@ export const api = {
       `/workouts/${encodeURIComponent(activityId)}/analyze?force=${force}`,
       {},
     ),
+
+  // The prescribed session this workout is matched to, with the sessions it
+  // could be linked to instead; null when the workout is not stored.
+  workoutPrescription: async (activityId: string, signal?: AbortSignal): Promise<WorkoutPrescription | null> => {
+    try {
+      const res = await fetch(BASE + `/workouts/${encodeURIComponent(activityId)}/prescribed`, { signal });
+      if (!res.ok) return null;
+      return res.json();
+    } catch (e) {
+      if (isAbortError(e)) throw e;
+      return null;
+    }
+  },
+
+  // The athlete's fix: link to a prescribed session, "none" for not a planned
+  // session, or "auto" to go back to the automatic match.
+  linkPrescription: async (
+    activityId: string,
+    link: { date: string; sessionIndex: number } | "none" | "auto",
+  ): Promise<WorkoutPrescription> => {
+    const path = `/workouts/${encodeURIComponent(activityId)}/prescribed`;
+    if (link === "auto") {
+      const res = await fetch(BASE + path, { method: "DELETE" });
+      if (!res.ok) throw new Error(`${path} -> HTTP ${res.status}`);
+      return res.json();
+    }
+    return sendJSON<WorkoutPrescription>(
+      "PUT",
+      path,
+      link === "none" ? { none: true } : { date: link.date, session_index: link.sessionIndex },
+    );
+  },
 
   // Send to device: put the plan session at (date, sessionIndex) on the
   // athlete's intervals.icu calendar, which passes it on to the watch. Sending

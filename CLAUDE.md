@@ -190,6 +190,12 @@ a Past Training card (or today's completed card on the Predicted Week) is
 carried with the plan cards' animation and dropped on the chat, which attaches
 it as Ask coach does. See the decisions bullet below.
 
+Also built (2026-12-20): **prescribed vs done** -- every session the plan
+prescribed is kept after the plan moves on, each workout is matched to it, and
+the analysis, the next plan and the coach chat feed back against what was asked
+(completed / modified / missed / extra, plus a target hit rate). See the
+decisions bullet below.
+
 ## Authoritative spec
 
 `assets/PRD.md` (Jymalaya AI Coach v1.1) — full architecture, data model, TSS/CTL/ATL/TSB
@@ -1409,6 +1415,49 @@ Row order lives in `frontend/src/App.tsx`.
   98-min ride. A workout with no samples sends its summary; a failure leaves
   that workout out and never fails the turn.
   `tests/test_coach_workout_attachment.py` pins it.
+- **Prescribed vs done (2026-12-20, the athlete's ask)**: until this the
+  plan file was rewritten every sync, so a day's prescription vanished once it
+  passed; the analysis compared only with Garmin's structured workout (present
+  only when sent to the watch) and the next plan never saw what was asked.
+  `app/prescribed.py` (the ledger) and `app/compliance.py` (matching, status,
+  target hit). The athlete's choices: feedback in the analysis, the plan and
+  the chat, no new dashboard panel; auto-matching with a fix-it control;
+  progress = compliance + target hit rate; a miss is only noted. Things easy to
+  re-break:
+  (1) **Ledger** `data/prescribed_sessions.json`, keyed by date, written by
+  `record_plan` on every plan write (`run_recommendation` and
+  `plan_editor._save_plan`, so coach edits and drags too). A past day is never
+  rewritten; **today freezes once a workout is stored for it** -- the re-plan
+  after the morning's workout has dropped it from today
+  (`_drop_completed_sessions`), and copying that over would erase the
+  prescription. 90 days kept. Indices are the ledger's own, so a manual link
+  stays valid. No backfill: recording started 2026-12-20.
+  (2) **Matching**: the athlete's link (`data/prescribed_links.json`, a session
+  or "none") wins, then same day + discipline by closest duration, then one day
+  either side. Status: completed (duration within 20%, TSS within 25%),
+  modified, missed, pending, extra. **Missed only before `synced_through`** (the
+  local day of the last sync, today while a sync builds the plan), else a
+  not-yet-synced day reads as a miss. **Extra only on a day the ledger covers**,
+  or every workout from before the ledger is "extra".
+  (3) **Target hit** is code: structure laid over the 30 s stream by cumulative
+  minutes (by laps when there is one per segment), bands from
+  `app/intervals/workout.py` with Z1's easy end and Z5's hard end open, run and
+  swim pace from speed, bike power (target_power_w wins), else HR; the first
+  30 s (90 s for HR) of a segment settles; 2% tolerance. Not applicable with a
+  reason (strength, no samples, no checkable target), never 0. Cached in
+  memory per workout + session + thresholds.
+  (4) **Surfaces**: `prescribed_session` in the analysis payload (rules 2-3 of
+  `analysis_system.txt` judge it first, `planned_workout` second);
+  `prescribed_vs_done` (14 days + Monday weeks) in the plan payload, absent
+  when the ledger has nothing in the window, read by **rule 35** (appended;
+  progress only what was completed at about 70% on target, a miss is never made
+  up); the same as CSV in the coach context; the match in an attached workout's
+  block. `GET/PUT/DELETE /api/workouts/{id}/prescribed`; a re-link deletes the
+  cached analysis. The one dashboard change is `PrescribedLine` in
+  `WorkoutModal` (a slim line + Change select).
+  (5) `tests/conftest.py` points both files at temp ones and stubs the
+  "workout stored today?" read. `DELETE /api/data` clears both.
+  `tests/test_prescribed_ledger.py` and `tests/test_compliance.py` pin it.
 - **Workout load impact (2026-11-17, the athlete's ask)**: `LoadImpactSection`
   (`frontend/src/charts/LoadImpact.tsx`) in `WorkoutModal`, above Training
   Effect in the same section, for any workout with TSS > 0. Design: the
@@ -1714,6 +1763,8 @@ app/
   recommend_service.py   # plan generation -> data/latest_recommendation.json
   plan_editor.py         # coach tool backend: mutate the cached plan (owns LATEST_FILE)
   plan_requests.py       # days the athlete asked to change, kept across a re-plan
+  prescribed.py          # ledger of every prescribed session (data/prescribed_sessions.json)
+  compliance.py          # prescribed vs done: matching, status, target hit
   settings_editor.py     # coach-approved settings changes + the shared profile/instructions saves
   season/                # the season plan: config, models, store, builder, adapt,
                          # checkin (fitness), summary, service (data/season_plan.json)
@@ -1746,6 +1797,7 @@ prompts/analysis_system.txt              # post-workout analysis rules
 prompts/analysis_format.json             # its JSON output template
 data/latest_recommendation.json   # cached last plan (gitignored)
 data/plan_requests.json           # athlete-requested plan days (gitignored)
+data/prescribed_sessions.json     # every prescribed session, kept 90 days (gitignored)
 data/season_plan.json             # the season plan (gitignored)
 data/analyses/<activity_id>.json  # cached workout analyses (gitignored)
 tests/                   # pytest; fakes only, no network/credentials

@@ -23,6 +23,7 @@ import { WorkoutStreamGraphs, ZoneBar } from "../charts/WorkoutStreams";
 import { TrainingEffectSection } from "../charts/TrainingEffect";
 import { WorkoutRating } from "../charts/WorkoutRating";
 import { LoadImpactSection } from "../charts/LoadImpact";
+import { PrescribedLine } from "./PrescribedLine";
 import type { WorkoutAnalysis, WorkoutRow, WorkoutStreams } from "../types";
 
 // Detail view for a completed (synced) workout — the past-panel counterpart of
@@ -118,23 +119,27 @@ export function WorkoutModal({
   // join the top row. Without them the old tiles stay.
   const graphs = streams && streams.samples.length > 1;
   const sections: React.ReactNode[] = [
-    <TagGrid key="stats" columns={graphs ? 6 : 4}>
-      <Tag label="Discipline" value={cap(workout.discipline)} color={accent} />
-      <Tag label="Duration" value={workout.duration_sec != null ? `${Math.round(workout.duration_sec / 60)} min` : "—"} />
-      <Tag
-        label="Distance"
-        value={
-          workout.distance_m == null
-            ? "—"
-            : workout.discipline === "swim"
-              ? `${Math.round(workout.distance_m)} m`
-              : `${km(workout.distance_m)} km`
-        }
-      />
-      <Tag label="TSS" value={workout.tss != null ? String(Math.round(workout.tss)) : "—"} color={C.yellow} />
-      {graphs && <Tag label="IF" value={workout.intensity_factor != null ? workout.intensity_factor.toFixed(2) : "—"} />}
-      {graphs && <Tag label="Calories" value={workout.calories != null ? `${Math.round(workout.calories)} kcal` : "—"} />}
-    </TagGrid>,
+    <div key="stats" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <TagGrid columns={graphs ? 6 : 4}>
+        <Tag label="Discipline" value={cap(workout.discipline)} color={accent} />
+        <Tag label="Duration" value={workout.duration_sec != null ? `${Math.round(workout.duration_sec / 60)} min` : "—"} />
+        <Tag
+          label="Distance"
+          value={
+            workout.distance_m == null
+              ? "—"
+              : workout.discipline === "swim"
+                ? `${Math.round(workout.distance_m)} m`
+                : `${km(workout.distance_m)} km`
+          }
+        />
+        <Tag label="TSS" value={workout.tss != null ? String(Math.round(workout.tss)) : "—"} color={C.yellow} />
+        {graphs && <Tag label="IF" value={workout.intensity_factor != null ? workout.intensity_factor.toFixed(2) : "—"} />}
+        {graphs && <Tag label="Calories" value={workout.calories != null ? `${Math.round(workout.calories)} kcal` : "—"} />}
+      </TagGrid>
+      {/* What the plan asked for; re-linking drops the cached analysis. */}
+      <PrescribedLine activityId={workout.activity_id} onRelinked={() => setAnalysis(null)} />
+    </div>,
   ];
   if (graphs) {
     sections.push(

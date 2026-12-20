@@ -315,6 +315,38 @@ def _analysis(analysis: dict | None) -> list[str]:
     return lines if len(lines) > 1 else []
 
 
+def _prescribed(found: dict | None) -> list[str]:
+    """The session Jymalaya prescribed for this workout, its status and target hit."""
+    if found is None:
+        return []  # not looked up, or the lookup failed
+    match = found.get("match")
+    if not match:
+        if found.get("source") == "manual":
+            return ["prescribed session: none (the athlete marked it as not a planned session)"]
+        return ["prescribed session: none matched this workout"]
+    hit = match.get("target_hit") or {}
+    hit_text = (
+        f"{hit['pct']}% of the session inside its prescribed targets"
+        if hit.get("status") == "ok"
+        else f"target hit not applicable ({hit.get('reason')})"
+    )
+    lines = [
+        f"prescribed session ({match['date']}, {match['status']}"
+        + (", linked by the athlete" if found.get("source") == "manual" else "")
+        + f"; {hit_text}): "
+        + json.dumps(match["session"], separators=(",", ":"))
+    ]
+    segs = [r for r in hit.get("segments") or [] if r.get("in_target_pct") is not None]
+    if segs:
+        lines += _csv(
+            ["segment", "zone", "planned_min", "done_min", "target", "average", "in_target_pct"],
+            [[str(r.get(k) if r.get(k) is not None else "").replace(",", ";") for k in
+              ("segment", "zone", "planned_min", "done_min", "target", "average", "in_target_pct")]
+             for r in segs],
+        )
+    return lines
+
+
 def format_workout_block(
     workout: dict,
     *,
@@ -324,6 +356,7 @@ def format_workout_block(
     derived: dict,
     power_zones: dict | None,
     analysis: dict | None,
+    prescribed: dict | None = None,
 ) -> str:
     """One attached workout as compact text. Pure."""
     discipline = workout.get("discipline") or "other"
@@ -341,6 +374,7 @@ def format_workout_block(
         *_zones(workout, power_zones),
         *_derived(derived, discipline),
     ]
+    lines += _prescribed(prescribed)
     if planned:
         lines.append("planned workout it was run against: " + json.dumps(planned, separators=(",", ":")))
     lines += _laps(laps, discipline)
@@ -371,7 +405,18 @@ def _block_for(repo: InfluxRepo, activity_id: str, profile: dict) -> str | None:
         derived=build_derived_metrics(workout, stream, profile),
         power_zones=power_zones,
         analysis=cached_analysis(activity_id),
+        prescribed=_prescription(activity_id),
     )
+
+
+def _prescription(activity_id: str) -> dict | None:
+    from app import compliance
+
+    try:
+        return compliance.prescription_for(activity_id)
+    except Exception:
+        log.warning("Could not match %s to a prescribed session", activity_id, exc_info=True)
+        return None
 
 
 def attached_workouts_context(activity_ids: list[str]) -> str:
