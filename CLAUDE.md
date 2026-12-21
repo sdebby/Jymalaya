@@ -1367,8 +1367,10 @@ Row order lives in `frontend/src/App.tsx`.
   (2) **Display only, like recovery**: `_recent_workouts` and `_workout_block`
   in `prompt_builder.py` whitelist their keys, so no plan, chat or analysis
   payload carries Training Effect; `tests/test_training_effect.py` pins it.
-  The one exception, since 2026-11-21: a workout the athlete sends to the chat
-  (see "Workout data in the coach chat").
+  No exception: a workout sent to the chat carried it from 2026-11-21 until
+  2026-12-21, when the athlete took it out there too (the coach reads the
+  session from the data, not from Garmin's verdict on it);
+  `tests/test_coach_workout_attachment.py` pins that.
   (3) The section is left out when neither score is stored (workouts synced
   before this, activities Garmin does not score). The bands are Garmin's
   (No Benefit, Minor, Maintaining, Impacting, Highly Impacting, Overreaching at
@@ -1413,9 +1415,9 @@ Row order lives in `frontend/src/App.tsx`.
   `app/ai/workout_context.py` appends one block per workout to the system
   context. So the data is never shown in the bubble or repeated through the
   history, and follow-up turns still see it. Ignored with "Include context" off.
-  (2) **The block is everything the modal shows**, read from storage: summary,
-  load impact against a rest day, Training Effect, RPE / feel, HR and power
-  zones, the derived metrics (`build_derived_metrics`; decoupling is the
+  (2) **The block is everything the modal shows but Garmin's Training Effect**
+  (dropped 2026-12-21), read from storage: summary, load impact against a rest
+  day, RPE / feel, HR and power zones, the derived metrics (`build_derived_metrics`; decoupling is the
   efficiency graph's drift), the planned workout, laps, the 30 s streams
   (`bucket_stream`, the graphs' buckets) and the cached analysis.
   (3) **Kept small**: tables are CSV with empty columns dropped, numbers rounded

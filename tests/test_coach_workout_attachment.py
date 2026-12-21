@@ -86,7 +86,9 @@ def test_run_block_carries_everything_the_modal_shows():
     assert "pace avg 5:00/km" in text and "NGP 4:55/km" in text
     assert "TSS 70 (ngp)" in text
     assert "fatigue (ATL) +10.0" in text
-    assert "aerobic 3.4, anaerobic 0.0, primary benefit lactate threshold" in text
+    # Garmin's Training Effect and primary benefit never reach Claude (2026-12-21).
+    assert "Training Effect" not in text and "primary benefit" not in text
+    assert "lactate threshold" not in text.lower()
     assert "RPE 6/10, feel Very Weak" in text  # 0 is an answer, not a blank
     assert "Z2 20.0, Z3 30.0" in text
     assert 'planned workout it was run against: {"name":"Tempo"' in text

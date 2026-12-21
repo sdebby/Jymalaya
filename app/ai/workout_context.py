@@ -4,9 +4,11 @@ A completed workout's full recorded data, for the coach chat.
 When the athlete sends a workout to the chat (Ask coach in the workout modal,
 or /last), the browser names it by activity id and this module writes the
 block the coach's system context carries for it: everything the workout modal
-shows -- the summary, load impact, Training Effect, RPE and feel, time in HR
-and power zones, the derived metrics, the planned workout, the laps, the 30 s
-streams its graphs draw, and the cached analysis.
+shows -- the summary, load impact, RPE and feel, time in HR and power zones,
+the derived metrics, the planned workout, the laps, the 30 s streams its graphs
+draw, and the cached analysis. Garmin's Training Effect and primary benefit are
+left out (2026-12-21, the athlete's call): the coach judges the session from
+the data, not from Garmin's verdict on it.
 
 Kept small on purpose: tables are CSV (column names once, no JSON keys per
 row), numbers are rounded to what the graphs show, and paces are already
@@ -142,15 +144,6 @@ def _ratings(w: dict) -> list[str]:
             f"load impact against a rest day: fitness (CTL) +{ctl:.1f}, "
             f"fatigue (ATL) +{atl:.1f}, form (TSB) {ctl - atl:+.1f}"
         )
-    te = []
-    if w.get("aerobic_te") is not None:
-        te.append(f"aerobic {_r(w['aerobic_te'], 1)}")
-    if w.get("anaerobic_te") is not None:
-        te.append(f"anaerobic {_r(w['anaerobic_te'], 1)}")
-    if w.get("te_label"):
-        te.append(f"primary benefit {str(w['te_label']).replace('_', ' ').lower()}")
-    if te:
-        lines.append("Garmin Training Effect (0-5): " + ", ".join(te))
     rating = []
     if w.get("rpe") is not None:
         rating.append(f"RPE {_r(w['rpe'])}/10")
