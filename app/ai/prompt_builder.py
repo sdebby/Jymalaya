@@ -491,10 +491,11 @@ def build_plan_payload(include_athlete_requests: bool = True) -> dict:
 
     # What the plan prescribed over the last two weeks against what was done
     # (rule 35), matched in code. Absent until the ledger holds a day in the
-    # window, like recent_race.
+    # window, like recent_race, and when the athlete switched it off in
+    # Settings (the ledger keeps recording either way).
     from app import compliance
 
-    done_vs_asked = compliance.window()
+    done_vs_asked = compliance.window() if schedule.get("follow_prescribed", True) else None
     if done_vs_asked:
         payload["prescribed_vs_done"] = {
             **done_vs_asked,

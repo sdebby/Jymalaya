@@ -208,6 +208,9 @@ class WeeklyScheduleIn(BaseModel):
     """PUT /schedule body: just the days — the constraints are computed."""
 
     schedule: dict[Weekday, DaySchedule]
+    # Feed back against the sessions the plan prescribed (prompt rule 35, the
+    # analysis, the coach chat). Stored with the schedule; default on.
+    follow_prescribed: bool = True
 
     @field_validator("schedule")
     @classmethod

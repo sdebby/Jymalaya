@@ -21,7 +21,10 @@ export function PrescribedLine({ activityId, onRelinked }: { activityId: string;
 
   // Nothing prescribed near this workout and nothing linked: workouts from
   // before prescriptions were kept. No line at all, rather than an empty one.
-  if (!found || (!found.match && found.candidates.length === 0 && found.source !== "manual")) return null;
+  // Switched off in Settings: the coach does not judge against prescriptions,
+  // so the line goes too.
+  if (!found || found.enabled === false) return null;
+  if (!found.match && found.candidates.length === 0 && found.source !== "manual") return null;
 
   async function change(value: string) {
     setSaving(true);

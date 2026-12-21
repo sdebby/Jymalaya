@@ -125,7 +125,19 @@ def _normalize(cfg: dict) -> dict:
             "session_type": session_type,
         }
 
-    return {"schedule": out_week, "constraints": _derive_constraints(out_week)}
+    return {
+        "schedule": out_week,
+        "constraints": _derive_constraints(out_week),
+        # Settings -> Training schedule, under Week limits: whether the coach
+        # feeds back against the sessions it prescribed (app/compliance.py).
+        # On unless the athlete switched it off; an older file has no key.
+        "follow_prescribed": cfg.get("follow_prescribed") is not False,
+    }
+
+
+def follow_prescribed() -> bool:
+    """Whether prescribed-vs-done feedback is on (Settings, default on)."""
+    return get_schedule()["follow_prescribed"]
 
 
 def _derive_constraints(week: dict) -> dict:

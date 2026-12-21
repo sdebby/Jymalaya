@@ -305,6 +305,57 @@ export function ScheduleEditor({
           bricks follow each day's session type and disciplines.
         </Hint>
       </div>
+
+      <PersistenceSwitch
+        on={value.follow_prescribed !== false}
+        onToggle={() => onChange({ ...value, follow_prescribed: value.follow_prescribed === false })}
+      />
+    </div>
+  );
+}
+
+const PERSISTENCE_TIP =
+  "On: the coach remembers every workout it prescribed and judges what you did against it. " +
+  "Workout analysis compares each session with the one planned for that day, the next plan " +
+  "builds on what you completed (missed sessions are noted, never made up), and the coach " +
+  "chat sees how you are following the plan. Off: each workout is judged on its own and the " +
+  "plan ignores past prescriptions. Prescriptions keep being recorded either way, so turning " +
+  "it back on loses nothing. Takes effect at the next Sync or Re-sync plan.";
+
+// Prescribed-workout feedback on or off. The tooltip is a native title, like
+// every other tooltip in the dashboard; the dotted label says there is one.
+function PersistenceSwitch({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }} title={PERSISTENCE_TIP}>
+      <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, cursor: "pointer" }}>
+        <span
+          style={{
+            fontSize: 12,
+            fontWeight: 600,
+            color: C.modalLabel,
+            textDecoration: "underline dotted",
+            textUnderlineOffset: 3,
+            cursor: "help",
+          }}
+        >
+          Workout persistence
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="Workout persistence"
+          onClick={onToggle}
+          style={{ position: "relative", flex: "none", width: 38, height: 22, padding: 0, border: "none", borderRadius: 11, background: on ? C.form : "#3a3d44", cursor: "pointer" }}
+        >
+          <span style={{ position: "absolute", top: 3, left: on ? 19 : 3, width: 16, height: 16, borderRadius: 8, background: "#fff", transition: "left 150ms ease" }} />
+        </button>
+      </label>
+      <Hint>
+        {on
+          ? "The coach follows up on the workouts it prescribed: analysis, next plan and chat."
+          : "Off: workouts are judged on their own, and the plan ignores past prescriptions."}
+      </Hint>
     </div>
   );
 }

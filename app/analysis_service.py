@@ -100,8 +100,11 @@ def _prescribed_block(activity_id: str) -> dict | None:
     it. Best effort: a failure analyzes the workout without it.
     """
     from app import compliance
+    from app.schedule_store import follow_prescribed
 
     try:
+        if not follow_prescribed():
+            return None  # switched off in Settings
         found = compliance.prescription_for(activity_id)
     except Exception:
         log.warning("Could not match %s to a prescribed session", activity_id, exc_info=True)

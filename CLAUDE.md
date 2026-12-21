@@ -1466,7 +1466,15 @@ Row order lives in `frontend/src/App.tsx`.
   block. `GET/PUT/DELETE /api/workouts/{id}/prescribed`; a re-link deletes the
   cached analysis. The one dashboard change is `PrescribedLine` in
   `WorkoutModal` (a slim line + Change select).
-  (5) `tests/conftest.py` points both files at temp ones and stubs the
+  (5) **The Workout persistence switch (2026-12-21)**: Settings -> Training
+  schedule, under Week limits, native-title tooltip. Stored as
+  `follow_prescribed` in `data/schedule.json` (default on; a file without the
+  key reads as on), so a change makes the cached plan stale like any schedule
+  edit. Off drops `prescribed_vs_done` from the plan payload (so the coach
+  context), `prescribed_session` from the analysis and the attached-workout
+  block, and the modal's line (`enabled: false` on GET .../prescribed). The
+  ledger keeps recording either way, so turning it back on loses nothing.
+  (6) `tests/conftest.py` points both files at temp ones and stubs the
   "workout stored today?" read. `DELETE /api/data` clears both.
   `tests/test_prescribed_ledger.py` and `tests/test_compliance.py` pin it.
 - **Workout load impact (2026-11-17, the athlete's ask)**: `LoadImpactSection`

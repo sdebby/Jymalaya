@@ -303,3 +303,38 @@ def test_link_route_checks_the_session_and_drops_the_cached_analysis(monkeypatch
     assert prescribed.load_links() == {}
     assert forgotten == ["123", "123", "123"]
     assert client.put("/workouts/..%2Fx/prescribed", json={"none": True}).status_code in (404, 422)
+
+
+def test_the_switch_defaults_on_and_is_stored_with_the_schedule(tmp_path, monkeypatch):
+    from app import schedule_store
+
+    monkeypatch.setattr(schedule_store, "SCHEDULE_FILE", tmp_path / "schedule.json")
+    assert schedule_store.follow_prescribed() is True  # factory default
+    cfg = schedule_store.get_schedule()
+    schedule_store.save_schedule({**cfg, "follow_prescribed": False})
+    assert schedule_store.follow_prescribed() is False
+    # A schedule saved before the switch existed has no key: on.
+    assert schedule_store._normalize({"schedule": cfg["schedule"]})["follow_prescribed"] is True
+
+    from fastapi.testclient import TestClient
+
+    import main
+
+    client = TestClient(main.app, base_url="http://testserver/api")
+    body = {"schedule": cfg["schedule"], "follow_prescribed": True}
+    assert client.put("/schedule", json=body).json()["follow_prescribed"] is True
+    body["follow_prescribed"] = False
+    assert client.put("/schedule", json=body).json()["follow_prescribed"] is False
+    assert client.get("/schedule").json()["follow_prescribed"] is False
+
+
+def test_switched_off_the_feedback_reaches_no_claude_call(tmp_path, monkeypatch):
+    from app import analysis_service, schedule_store
+
+    monkeypatch.setattr(schedule_store, "SCHEDULE_FILE", tmp_path / "schedule.json")
+    schedule_store.save_schedule({**schedule_store.get_schedule(), "follow_prescribed": False})
+    called = []
+    monkeypatch.setattr(compliance, "prescription_for", lambda *a, **k: called.append(a) or {"match": None})
+    assert analysis_service._prescribed_block("123") is None
+    assert wc._prescription("123") is None
+    assert called == []

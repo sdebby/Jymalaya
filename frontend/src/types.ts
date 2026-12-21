@@ -245,6 +245,8 @@ export interface WorkoutPrescription {
     status: "completed" | "modified";
     target_hit: PrescribedTargetHit;
   } | null;
+  // false when the athlete switched prescribed-workout feedback off in Settings.
+  enabled?: boolean;
   candidates: {
     date: string;
     session_index: number;
@@ -367,6 +369,9 @@ export interface ScheduleConstraints {
 export interface WeeklySchedule {
   schedule: Record<Weekday, DaySchedule>;
   constraints: ScheduleConstraints;
+  // Coach feedback against the sessions it prescribed (Settings, default on).
+  // Absent from a schedule saved before the switch existed: read as on.
+  follow_prescribed?: boolean;
 }
 
 export interface SyncStatus {

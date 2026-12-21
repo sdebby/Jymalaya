@@ -404,8 +404,11 @@ def _block_for(repo: InfluxRepo, activity_id: str, profile: dict) -> str | None:
 
 def _prescription(activity_id: str) -> dict | None:
     from app import compliance
+    from app.schedule_store import follow_prescribed
 
     try:
+        if not follow_prescribed():
+            return None  # switched off in Settings
         return compliance.prescription_for(activity_id)
     except Exception:
         log.warning("Could not match %s to a prescribed session", activity_id, exc_info=True)

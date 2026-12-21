@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 
 from app import compliance, prescribed
+from app.schedule_store import follow_prescribed
 
 from app.ai.claude import ClaudeError
 from app.analysis_service import (
@@ -77,7 +78,8 @@ def get_workout_prescribed(activity_id: str = ActivityId):
     found = compliance.prescription_for(activity_id)
     if found is None:
         raise HTTPException(status_code=404, detail=f"No stored workout with activity_id {activity_id}.")
-    return found
+    # Off in Settings: the modal hides its Prescribed line.
+    return {**found, "enabled": follow_prescribed()}
 
 
 class PrescribedLink(BaseModel):
