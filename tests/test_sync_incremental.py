@@ -264,15 +264,19 @@ def test_daily_load_recomputed_from_full_history(monkeypatch, tmp_path):
     monkeypatch.setattr(sync_service, "STATUS_FILE", tmp_path / "sync_status.json")
     monkeypatch.setattr(sync_service, "get_athlete_profile", lambda: {})
 
+    # Dated from today: fixed dates once let the later workout's CTL decay to
+    # 0.0 by the time the suite ran, months on.
+    first = date.today() - timedelta(days=120)
+    later = date.today() - timedelta(days=10)
     history_rows = [
         {
-            "time": datetime(2026, 5, 1, 7, 0, tzinfo=timezone.utc),
+            "time": datetime(first.year, first.month, first.day, 7, 0, tzinfo=timezone.utc),
             "tss": 80.0,
             "discipline": "bike",
             "activity_id": "1",
         },
         {
-            "time": datetime(2026, 7, 16, 7, 0, tzinfo=timezone.utc),
+            "time": datetime(later.year, later.month, later.day, 7, 0, tzinfo=timezone.utc),
             "tss": 60.0,
             "discipline": "run",
             "activity_id": "2",
@@ -314,11 +318,11 @@ def test_daily_load_recomputed_from_full_history(monkeypatch, tmp_path):
     sync_service.run_sync()
 
     all_rows = [r for r in written["rows"] if r["discipline"] == "all"]
-    assert all_rows[0]["date"] == "2026-05-01"
+    assert all_rows[0]["date"] == first.isoformat()
     # The series runs to today, not to the last workout: the trailing rest days
     # have to decay, or ATL stays frozen at the last training day's peak.
     assert all_rows[-1]["date"] == date.today().isoformat()
-    assert any(r["date"] == "2026-07-16" and r["tss"] == 60.0 for r in all_rows)
+    assert any(r["date"] == later.isoformat() and r["tss"] == 60.0 for r in all_rows)
     # CTL carries across the gap instead of restarting at zero.
     assert all_rows[-1]["ctl"] > 0
 
