@@ -192,8 +192,8 @@ export function EventModal({
   if (subAsk && seasonPlan?.event) {
     const btn: React.CSSProperties = { cursor: "pointer", fontSize: 12.5, fontWeight: 600, padding: "9px 16px", borderRadius: 6, border: "none" };
     return (
-      <div onClick={() => !busy && onClose()} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, padding: 24 }}>
-        <div onClick={(e) => e.stopPropagation()} style={{ width: 460, maxWidth: "100%", background: C.panel, border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.5)" }}>
+      <div onClick={() => !busy && onClose()} className="m-scrim-dialog" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, padding: 24 }}>
+        <div onClick={(e) => e.stopPropagation()} className="m-dialog" style={{ width: 460, maxWidth: "100%", background: C.panel, border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.5)" }}>
           <div style={{ padding: "13px 18px", borderTop: `3px solid ${C.form}`, borderBottom: `1px solid ${C.border}`, background: C.bar, fontSize: 14, fontWeight: 700, color: C.text }}>
             Add as a sub event?
           </div>
@@ -220,20 +220,22 @@ export function EventModal({
   return (
     <div
       onClick={onClose}
+      className="m-scrim"
       style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, padding: 24 }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        className="m-sheet"
         style={{ width: 760, maxWidth: "100%", maxHeight: "90vh", display: "flex", flexDirection: "column", background: C.panel, border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.5)" }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "13px 18px", borderBottom: `1px solid ${C.border}`, background: C.bar }}>
           <span style={{ fontSize: 14, fontWeight: 700, color: C.text }}>Manage events</span>
-          <span onClick={onClose} style={{ cursor: "pointer", fontSize: 18, color: C.muted, lineHeight: 1 }}>✕</span>
+          <span onClick={onClose} role="button" aria-label="Close" style={{ cursor: "pointer", fontSize: 18, color: C.muted, lineHeight: 1, padding: 8, margin: -8 }}>✕</span>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "210px 1fr", flex: 1, minHeight: 0 }}>
-          {/* Event list */}
-          <div style={{ borderRight: `1px solid ${C.border}`, overflowY: "auto", padding: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+        <div className="m-1col m-event-grid" style={{ display: "grid", gridTemplateColumns: "210px 1fr", flex: 1, minHeight: 0 }}>
+          {/* Event list: a sideways strip above the form on a phone. */}
+          <div className="m-event-list" style={{ borderRight: `1px solid ${C.border}`, overflowY: "auto", padding: 8, display: "flex", flexDirection: "column", gap: 4 }}>
             {events.map((g) => {
               // Shown as "not racing" only while it still could be a race: a past
               // event is already faded and its switch is locked.
@@ -336,7 +338,7 @@ export function EventModal({
           </div>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 18px", borderTop: `1px solid ${C.border}`, background: C.bar }}>
+        <div className="m-wrap" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", rowGap: 10, padding: "12px 18px", borderTop: `1px solid ${C.border}`, background: C.bar }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             {selectedId && (
               <button onClick={remove} disabled={busy} style={{ ...btnStyle, background: "transparent", color: C.red, border: `1px solid ${C.cardBorder}` }}>Delete</button>

@@ -24,6 +24,7 @@ import { TrainingEffectSection } from "../charts/TrainingEffect";
 import { WorkoutRating } from "../charts/WorkoutRating";
 import { LoadImpactSection } from "../charts/LoadImpact";
 import { PrescribedLine } from "./PrescribedLine";
+import { useMobile } from "../mobile";
 import type { WorkoutAnalysis, WorkoutRow, WorkoutStreams } from "../types";
 
 // Detail view for a completed (synced) workout — the past-panel counterpart of
@@ -51,6 +52,7 @@ export function WorkoutModal({
 }) {
   const accent = DISCIPLINE_COLOR[workout.discipline] ?? C.muted;
   const zones = parseZones(workout.zones_time_sec);
+  const mobile = useMobile();
 
   const [analysis, setAnalysis] = useState<WorkoutAnalysis | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
@@ -145,7 +147,7 @@ export function WorkoutModal({
     sections.push(
       <Section key="graphs" title="Workout graphs">
         <span style={{ marginTop: -6, fontSize: 12, color: C.mutedBright }}>
-          every {streams.bucket_sec} s · hover to read all at one moment
+          every {streams.bucket_sec} s · {mobile ? "tap a graph to read all at one moment" : "hover to read all at one moment"}
         </span>
         <WorkoutStreamGraphs discipline={workout.discipline} streams={streams} workout={workout} />
       </Section>,

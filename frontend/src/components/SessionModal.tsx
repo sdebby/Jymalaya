@@ -102,7 +102,7 @@ export function SessionModal({
             item.kind === "repeat" ? (
               <RepeatBlock key={i} item={item} accent={accent} />
             ) : (
-              <div key={i} style={SEGMENT_CARD}>
+              <div key={i} className="m-wrap" style={SEGMENT_CARD}>
                 <SegmentRow seg={item.seg} accent={accent} nameWidth={96} />
               </div>
             ),
@@ -222,7 +222,8 @@ function SegmentRow({ seg, accent, nameWidth }: { seg: StructureSegment; accent:
       {seg.target_power_w && (
         <span style={{ fontSize: 13, fontWeight: 600, color: C.white, whiteSpace: "nowrap" }}>{seg.target_power_w} W</span>
       )}
-      {seg.notes && <span style={{ fontSize: 13, color: C.mutedBright2, lineHeight: 1.5 }}>{seg.notes}</span>}
+      {/* On a phone the notes take a line of their own under the step. */}
+      {seg.notes && <span className="m-fullrow" style={{ fontSize: 13, color: C.mutedBright2, lineHeight: 1.5 }}>{seg.notes}</span>}
     </>
   );
 }
@@ -241,7 +242,7 @@ function RepeatBlock({ item, accent }: { item: Extract<StructureItem, { kind: "r
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, borderLeft: `2px solid ${accent}66`, paddingLeft: 12 }}>
         {item.steps.map((seg, i) => (
-          <div key={i} style={{ display: "flex", gap: 12, alignItems: "baseline" }}>
+          <div key={i} className="m-wrap" style={{ display: "flex", gap: 12, alignItems: "baseline" }}>
             <SegmentRow seg={seg} accent={accent} nameWidth={82} />
           </div>
         ))}
@@ -261,6 +262,7 @@ export function ModalScrim({ onClose, children }: { onClose: () => void; childre
   return (
     <div
       onClick={onClose}
+      className="m-scrim"
       style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, padding: 24 }}
     >
       {children}
@@ -272,6 +274,7 @@ export function ModalShell({ children, width = 560 }: { children: React.ReactNod
   return (
     <div
       onClick={(e) => e.stopPropagation()}
+      className="m-sheet"
       style={{ width, maxWidth: "100%", maxHeight: "calc(100vh - 48px)", display: "flex", flexDirection: "column", background: C.modalPanel, border: `1px solid ${C.modalBorder}`, borderRadius: 12, overflow: "hidden", boxShadow: "0 24px 70px rgba(0,0,0,0.55)", boxSizing: "border-box" }}
     >
       {children}
@@ -293,7 +296,7 @@ export function ModalHeader({
   onClose: () => void;
 }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "22px 26px", borderTop: `4px solid ${accent}`, borderBottom: `1px solid ${C.modalBorder}`, background: C.bar, flex: "none" }}>
+    <div className="m-modal-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "22px 26px", borderTop: `4px solid ${accent}`, borderBottom: `1px solid ${C.modalBorder}`, background: C.bar, flex: "none" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <span style={{ fontSize: 19, fontWeight: 700, color: C.white }}>{title}</span>
         <span style={{ fontSize: 13, color: C.mutedBright2 }}>{subtitle}</span>
@@ -319,7 +322,7 @@ export function CloseButton({ onClose }: { onClose: () => void }) {
 // raise a stray horizontal scrollbar.
 export function ModalBody({ gap, children }: { gap: number; children: React.ReactNode }) {
   return (
-    <div style={{ padding: 26, display: "flex", flexDirection: "column", gap, overflowY: "auto", overflowX: "hidden" }}>
+    <div className="m-modal-body" style={{ padding: 26, display: "flex", flexDirection: "column", gap, overflowY: "auto", overflowX: "hidden" }}>
       {children}
     </div>
   );
@@ -346,7 +349,7 @@ export function Section({ title, children }: { title: string; children: React.Re
 
 export function TagGrid({ columns = 4, children }: { columns?: number; children: React.ReactNode }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: 12 }}>{children}</div>
+    <div className={columns > 2 ? "m-2col" : undefined} style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: 12 }}>{children}</div>
   );
 }
 
@@ -363,7 +366,7 @@ export function Tag({ label, value, color }: { label: string; value: string; col
 // many zones the workout touched (five would otherwise wrap).
 export function ChipRow({ columns, children }: { columns: number; children: React.ReactNode }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: 8 }}>{children}</div>
+    <div className={columns > 2 ? "m-2col" : undefined} style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: 8 }}>{children}</div>
   );
 }
 

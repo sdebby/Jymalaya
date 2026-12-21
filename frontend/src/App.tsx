@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { C } from "./theme";
 import { useDashboardData } from "./useDashboardData";
 import { isParticipating, visibleEvents } from "./derive";
@@ -15,6 +15,8 @@ import { TrainingDays } from "./components/TrainingDays";
 import { SeasonPlan, type SeasonCreateOpts } from "./components/SeasonPlan";
 import { SeasonPlanModal } from "./components/SeasonPlanModal";
 import { CoachChat } from "./components/CoachChat";
+import { MobileTabBar } from "./components/MobileTabBar";
+import { MobileContext, TAB_BAR_H, loadMobileTab, saveMobileTab, useIsMobile, type MobileTab } from "./mobile";
 
 export default function App({ onLoaded }: { onLoaded: () => void }) {
   const { error, vm, workouts, events, primaryEvent, weather, status, plan, seasonPlan, syncing, mfaPending, syncPhase, syncError, garminFailure, clearGarminFailure, syncNotice, showNotice, coachSummary, clearCoachSummary, refresh, moveSession, startSync, replanning, startReplan, planRequestPrompt, answerPlanRequestPrompt } = useDashboardData();
@@ -66,123 +68,307 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
     window.location.reload();
   }
 
+  const mobile = useIsMobile();
+  const [tab, setTabState] = useState<MobileTab>(loadMobileTab);
+  // Each tab keeps its own scroll position, as separate screens do.
+  const tabScroll = useRef<Partial<Record<MobileTab, number>>>({});
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const pendingScroll = useRef<number | null>(null);
+  const setTab = useCallback((next: MobileTab) => {
+    if (next === tabRef.current) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    tabScroll.current[tabRef.current] = window.scrollY;
+    pendingScroll.current = tabScroll.current[next] ?? 0;
+    setTabState(next);
+    saveMobileTab(next);
+  }, []);
+  useLayoutEffect(() => {
+    if (pendingScroll.current == null) return;
+    window.scrollTo(0, pendingScroll.current);
+    pendingScroll.current = null;
+  }, [tab]);
+  // On a phone the chat is its own tab: Ask coach goes there with the workout.
+  const askCoach = useCallback(
+    (a: CoachAttachment) => {
+      setCoachAttachment(a);
+      if (mobile) setTab("coach");
+    },
+    [mobile, setTab],
+  );
+
   if (!firstLoadDone) return null;
+
+  const notices: ReactNode = (
+    <>
+      {error && (
+        <div style={{ padding: "10px 16px", background: "#2a1416", color: C.red, fontSize: 12, borderBottom: `1px solid ${C.border}` }}>
+          Couldn't reach the API ({error}). Check that the backend is running and that InfluxDB is up.
+        </div>
+      )}
+      {syncError && (
+        <div style={{ padding: "10px 16px", background: "#2a1416", color: C.red, fontSize: 12, borderBottom: `1px solid ${C.border}` }}>
+          {syncError}
+        </div>
+      )}
+      {syncNotice && (
+        <div style={{ padding: "10px 16px", background: "#14231a", color: C.fit, fontSize: 12, borderBottom: `1px solid ${C.border}` }}>
+          {syncNotice}
+        </div>
+      )}
+      {freshStart && !welcomeSeen && (
+        <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "8px 16px", background: "#121a26", color: C.form, fontSize: 12, borderBottom: `1px solid ${C.border}` }}>
+          <div style={{ flex: 1 }}>Welcome. To get the most accurate analytics, please update your data in Settings.</div>
+          <button
+            onClick={() => dismissWelcome(true)}
+            style={{ cursor: "pointer", fontSize: 12, fontWeight: 600, color: "#fff", background: C.form, border: "none", borderRadius: 4, padding: "6px 12px", whiteSpace: "nowrap" }}
+          >
+            Open settings
+          </button>
+          <button
+            onClick={() => dismissWelcome(false)}
+            title="Close"
+            aria-label="Close"
+            style={{ cursor: "pointer", fontSize: 15, lineHeight: 1, color: C.muted, background: "none", border: "none", padding: "0 4px" }}
+          >
+            ×
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  const modals: ReactNode = (
+    <>
+      {mfaPending && !mfaDismissed && <MfaModal onDismiss={() => setMfaDismissed(true)} />}
+      {garminFailure && (
+        <GarminErrorModal
+          failure={garminFailure}
+          onClose={clearGarminFailure}
+          onRetry={() => {
+            clearGarminFailure();
+            void startSync();
+          }}
+        />
+      )}
+      {coachSummary && vm && (
+        <PlanSummaryModal plan={coachSummary} workouts={workouts} seasonPlan={seasonPlan} primaryEvent={primaryEvent} tsb={vm.current.tsb} onClose={clearCoachSummary} />
+      )}
+      {seasonCreate && (
+        <SeasonPlanModal
+          events={racingEvents}
+          initialEventId={seasonCreate.eventId}
+          initialMode={seasonCreate.mode}
+          convert={seasonCreate.convert}
+          weekStart={settings.weekStart}
+          onClose={() => setSeasonCreate(null)}
+          onCreated={refresh}
+        />
+      )}
+      {planRequestPrompt && (
+        <PlanRequestsModal requests={planRequestPrompt.requests} onAnswer={answerPlanRequestPrompt} />
+      )}
+    </>
+  );
+
+  const topBar = (
+    <TopBar status={status} syncing={syncing} syncPhase={syncPhase} onSync={startSync} replanning={replanning} onReplan={startReplan} settings={settings} onSettingsChange={updateSettings} onDataDeleted={handleDataDeleted} onRecalculated={refresh} onInstructionsSaved={(note) => { refresh(); if (note) showNotice(note); }} showSettings={showSettings} onShowSettings={setShowSettings} />
+  );
+  // Only the events row hides long-finished events; the grid and the predicted
+  // week still need them for race days. It also keeps the calendar-only ones,
+  // which the grid and the week must not draw as races.
+  const eventRow = (
+    <EventRow primary={primaryEvent} weather={weather} events={visibleEvents(events)} onChanged={refresh} onPlan={(eventId) => setSeasonCreate({ eventId })} seasonPlan={seasonPlan} />
+  );
+
+  // The panels, built once and placed by either layout. Empty only when the
+  // first load failed; the banner says why. A refresh (plan edit, event edit,
+  // recalculation) swaps the new data into the mounted panels, so the page does
+  // not jump and the chat keeps its scroll.
+  const p = vm && {
+    season: <SeasonPlan plan={seasonPlan} events={racingEvents} onCreate={(opts) => setSeasonCreate(opts ?? {})} onChanged={refresh} onAskCoach={askCoach} />,
+    load: <TrainingLoadAndKpis vm={vm} plan={plan} />,
+    recovery: <RecoveryTrends vm={vm} />,
+    days: <TrainingDays workouts={workouts} events={racingEvents} weekStart={settings.weekStart} />,
+    disciplines: <Disciplines workouts={workouts} />,
+    distributions: <Distributions vm={vm} />,
+    focus: <LoadFocusRow vm={vm} />,
+    past: <PastWeek workouts={workouts} onAskCoach={askCoach} onChatDropHint={setChatDropHint} />,
+    predicted: (
+      <PredictedWeek
+        plan={plan}
+        settings={settings}
+        workouts={workouts}
+        events={racingEvents}
+        onAskCoach={askCoach}
+        onChatDropHint={setChatDropHint}
+        locked={syncing || replanning}
+        onMoveSession={async (from, index, to) => {
+          await moveSession(from, index, to);
+          // Its (date, session_index) reference now names another session.
+          setCoachAttachment((a) => (a?.kind === "plan" && (a.date === from || a.date === to) ? null : a));
+        }}
+      />
+    ),
+    chat: (
+      <CoachChat
+        workouts={workouts}
+        plan={plan}
+        tsb={vm.current.tsb}
+        attachment={coachAttachment}
+        dropHint={chatDropHint}
+        onClearAttachment={() => setCoachAttachment(null)}
+        onPlanUpdated={refresh}
+        fill={mobile}
+      />
+    ),
+  };
+
+  if (mobile) {
+    return (
+      <MobileContext.Provider value>
+        <MobileShell
+          tab={tab}
+          onTab={setTab}
+          header={
+            <>
+              {topBar}
+              {notices}
+            </>
+          }
+          modals={modals}
+          today={
+            <>
+              {eventRow}
+              {p && (
+                <div style={MOBILE_STACK}>
+                  {p.predicted}
+                  {p.past}
+                </div>
+              )}
+            </>
+          }
+          load={p && (
+            <div style={MOBILE_STACK}>
+              {p.season}
+              {p.load}
+              {p.recovery}
+              {p.days}
+            </div>
+          )}
+          trends={p && (
+            <div style={MOBILE_STACK}>
+              {p.disciplines}
+              {p.distributions}
+              {p.focus}
+            </div>
+          )}
+          coach={p && p.chat}
+        />
+      </MobileContext.Provider>
+    );
+  }
 
   return (
     <div style={{ minHeight: "100vh", background: C.pageBg, padding: 24 }}>
       <div style={{ maxWidth: 1480, margin: "0 auto", background: C.panel, border: `1px solid ${C.border}`, borderRadius: 6, overflow: "hidden" }}>
-        <TopBar status={status} syncing={syncing} syncPhase={syncPhase} onSync={startSync} replanning={replanning} onReplan={startReplan} settings={settings} onSettingsChange={updateSettings} onDataDeleted={handleDataDeleted} onRecalculated={refresh} onInstructionsSaved={(note) => { refresh(); if (note) showNotice(note); }} showSettings={showSettings} onShowSettings={setShowSettings} />
-        {/* Only the events row hides long-finished events; the grid and the
-            predicted week still need them for race days. It also keeps the
-            calendar-only ones, which the grid and the week must not draw as races. */}
-        <EventRow primary={primaryEvent} weather={weather} events={visibleEvents(events)} onChanged={refresh} onPlan={(eventId) => setSeasonCreate({ eventId })} seasonPlan={seasonPlan} />
-
-        {error && (
-          <div style={{ padding: "10px 16px", background: "#2a1416", color: C.red, fontSize: 12, borderBottom: `1px solid ${C.border}` }}>
-            Couldn't reach the API ({error}). Check that the backend is running and that InfluxDB is up.
-          </div>
-        )}
-        {syncError && (
-          <div style={{ padding: "10px 16px", background: "#2a1416", color: C.red, fontSize: 12, borderBottom: `1px solid ${C.border}` }}>
-            {syncError}
-          </div>
-        )}
-        {syncNotice && (
-          <div style={{ padding: "10px 16px", background: "#14231a", color: C.fit, fontSize: 12, borderBottom: `1px solid ${C.border}` }}>
-            {syncNotice}
-          </div>
-        )}
-        {freshStart && !welcomeSeen && (
-          <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "8px 16px", background: "#121a26", color: C.form, fontSize: 12, borderBottom: `1px solid ${C.border}` }}>
-            <div style={{ flex: 1 }}>Welcome. To get the most accurate analytics, please update your data in Settings.</div>
-            <button
-              onClick={() => dismissWelcome(true)}
-              style={{ cursor: "pointer", fontSize: 12, fontWeight: 600, color: "#fff", background: C.form, border: "none", borderRadius: 4, padding: "6px 12px", whiteSpace: "nowrap" }}
-            >
-              Open settings
-            </button>
-            <button
-              onClick={() => dismissWelcome(false)}
-              title="Close"
-              aria-label="Close"
-              style={{ cursor: "pointer", fontSize: 15, lineHeight: 1, color: C.muted, background: "none", border: "none", padding: "0 4px" }}
-            >
-              ×
-            </button>
-          </div>
-        )}
-        {mfaPending && !mfaDismissed && <MfaModal onDismiss={() => setMfaDismissed(true)} />}
-        {garminFailure && (
-          <GarminErrorModal
-            failure={garminFailure}
-            onClose={clearGarminFailure}
-            onRetry={() => {
-              clearGarminFailure();
-              void startSync();
-            }}
-          />
-        )}
-        {coachSummary && vm && (
-          <PlanSummaryModal plan={coachSummary} workouts={workouts} seasonPlan={seasonPlan} primaryEvent={primaryEvent} tsb={vm.current.tsb} onClose={clearCoachSummary} />
-        )}
-        {seasonCreate && (
-          <SeasonPlanModal
-            events={racingEvents}
-            initialEventId={seasonCreate.eventId}
-            initialMode={seasonCreate.mode}
-            convert={seasonCreate.convert}
-            weekStart={settings.weekStart}
-            onClose={() => setSeasonCreate(null)}
-            onCreated={refresh}
-          />
-        )}
-        {planRequestPrompt && (
-          <PlanRequestsModal requests={planRequestPrompt.requests} onAnswer={answerPlanRequestPrompt} />
-        )}
+        {topBar}
+        {eventRow}
+        {notices}
+        {modals}
 
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10, background: "#0b0c10" }}>
-          {/* Empty only when the first load failed; the banner above says why.
-              A refresh (plan edit, event edit, recalculation) swaps the new data
-              into the mounted panels, so the page does not jump and the chat
-              keeps its scroll. */}
-          {vm && (
+          {p && (
             <>
               {/* Directly under the events row (and its notice strips). */}
-              <SeasonPlan plan={seasonPlan} events={racingEvents} onCreate={(opts) => setSeasonCreate(opts ?? {})} onChanged={refresh} onAskCoach={setCoachAttachment} />
-              <TrainingLoadAndKpis vm={vm} plan={plan} />
-              <RecoveryTrends vm={vm} />
-              <TrainingDays workouts={workouts} events={racingEvents} weekStart={settings.weekStart} />
-              <Disciplines workouts={workouts} />
-              <Distributions vm={vm} />
-              <LoadFocusRow vm={vm} />
-              <PastWeek workouts={workouts} onAskCoach={setCoachAttachment} onChatDropHint={setChatDropHint} />
-              <PredictedWeek
-                plan={plan}
-                settings={settings}
-                workouts={workouts}
-                events={racingEvents}
-                onAskCoach={setCoachAttachment}
-                onChatDropHint={setChatDropHint}
-                locked={syncing || replanning}
-                onMoveSession={async (from, index, to) => {
-                  await moveSession(from, index, to);
-                  // Its (date, session_index) reference now names another session.
-                  setCoachAttachment((a) => (a?.kind === "plan" && (a.date === from || a.date === to) ? null : a));
-                }}
-              />
-              <CoachChat
-                workouts={workouts}
-                plan={plan}
-                tsb={vm.current.tsb}
-                attachment={coachAttachment}
-                dropHint={chatDropHint}
-                onClearAttachment={() => setCoachAttachment(null)}
-                onPlanUpdated={refresh}
-              />
+              {p.season}
+              {p.load}
+              {p.recovery}
+              {p.days}
+              {p.disciplines}
+              {p.distributions}
+              {p.focus}
+              {p.past}
+              {p.predicted}
+              {p.chat}
             </>
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+const MOBILE_STACK = { padding: 10, display: "flex", flexDirection: "column", gap: 10 } as const;
+
+// The phone layout: a sticky top bar (with the notice strips, so the chat tab
+// can size itself under them), one tab's panels in a single column, and the
+// tab bar fixed at the bottom. Every tab stays mounted, hidden, so the chat
+// keeps its conversation and an in-flight answer while another tab is open.
+function MobileShell({
+  tab,
+  onTab,
+  header,
+  modals,
+  today,
+  load,
+  trends,
+  coach,
+}: {
+  tab: MobileTab;
+  onTab: (t: MobileTab) => void;
+  header: ReactNode;
+  modals: ReactNode;
+  today: ReactNode;
+  load: ReactNode;
+  trends: ReactNode;
+  coach: ReactNode;
+}) {
+  const headRef = useRef<HTMLDivElement | null>(null);
+  const [headH, setHeadH] = useState(0);
+  useLayoutEffect(() => {
+    const el = headRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHeadH(el.offsetHeight));
+    ro.observe(el);
+    setHeadH(el.offsetHeight);
+    return () => ro.disconnect();
+  }, []);
+  // The on-screen keyboard is up while a text field has focus: the tab bar
+  // steps aside so the chat input sits right on the keyboard.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const isField = (t: EventTarget | null) =>
+      t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && !["checkbox", "radio", "range", "button", "submit"].includes(t.type)) || (t instanceof HTMLElement && t.isContentEditable);
+    const onIn = (e: FocusEvent) => setTyping(isField(e.target));
+    const onOut = () => setTyping(false);
+    document.addEventListener("focusin", onIn);
+    document.addEventListener("focusout", onOut);
+    return () => {
+      document.removeEventListener("focusin", onIn);
+      document.removeEventListener("focusout", onOut);
+    };
+  }, []);
+  const bar = typing ? "0px" : `calc(${TAB_BAR_H}px + env(safe-area-inset-bottom))`;
+  const pane = (key: MobileTab, children: ReactNode) => (
+    <div style={{ display: tab === key ? "block" : "none" }}>{children}</div>
+  );
+  return (
+    <div style={{ minHeight: "100dvh", background: "#0b0c10", paddingBottom: bar }}>
+      {/* Above the tab bar (40): Settings opens from inside this stacking context. */}
+      <div ref={headRef} style={{ position: "sticky", top: 0, zIndex: 45 }}>
+        {header}
+      </div>
+      {modals}
+      {pane("today", today)}
+      {pane("load", load)}
+      {pane("trends", trends)}
+      <div style={{ display: tab === "coach" ? "flex" : "none", flexDirection: "column", height: `calc(100dvh - ${headH}px - ${bar})`, padding: 8 }}>
+        {coach}
+      </div>
+      {!typing && <MobileTabBar tab={tab} onTab={onTab} />}
     </div>
   );
 }

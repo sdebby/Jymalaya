@@ -11,6 +11,11 @@ import { flushSync } from "react-dom";
 export const DROPPED = -1;
 // Below this a press is a click, which opens the session modal.
 const DRAG_THRESHOLD_PX = 5;
+// Touch (the phone layout): a finger held this long without moving lifts the
+// card; moving further than TOUCH_SLOP_PX first is a scroll, and the press is
+// let go. Once lifted, the page no longer scrolls under the finger.
+const LONG_PRESS_MS = 380;
+const TOUCH_SLOP_PX = 10;
 const LIFT_SCALE = 1.04;
 const MAX_TILT_DEG = 5;
 // Share of the distance to the target tilt covered per pointer move / frame.
@@ -73,6 +78,7 @@ export function useSessionDrag({
   targetAt = dateUnder,
   landingSlot = daySlot,
   autoScroll = false,
+  touch = false,
 }: {
   // Whether a target takes this drag's card. The source day never does.
   canDrop: (target: string, from: SessionRef) => boolean;
@@ -85,6 +91,8 @@ export function useSessionDrag({
   landingSlot?: (target: string) => { rect: DOMRect | null; index: number };
   // Scroll the page while the cursor is near the viewport's top or bottom edge.
   autoScroll?: boolean;
+  // Lift on a long press of a finger (off: touch only ever scrolls).
+  touch?: boolean;
 }) {
   const [drag, setDrag] = useState<DragState | null>(null);
   // The card in flight after the release: hidden in its tile until it lands.
@@ -112,6 +120,19 @@ export function useSessionDrag({
     },
     [],
   );
+
+  // A lifted card keeps the page from scrolling under the finger. The listener
+  // is there for as long as touch drags are on, not only during a drag: the
+  // browser decides whether a touch may scroll when it starts, from the
+  // non-passive listeners already in place.
+  useEffect(() => {
+    if (!touch) return;
+    const onTouchMove = (ev: TouchEvent) => {
+      if (draggingRef.current && ev.cancelable) ev.preventDefault();
+    };
+    document.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => document.removeEventListener("touchmove", onTouchMove);
+  }, [touch]);
 
   const stopListening = useCallback(() => {
     cleanupRef.current?.();
@@ -194,7 +215,8 @@ export function useSessionDrag({
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLElement>, session: SessionRef) => {
       if (!enabled || busyRef.current || pressRef.current) return;
-      if (e.button !== 0 || e.pointerType === "touch") return; // touch keeps scrolling
+      const isTouch = e.pointerType === "touch";
+      if (e.button !== 0 || (isTouch && !touch)) return; // touch keeps scrolling
       suppressClick.current = false;
       const rect = e.currentTarget.getBoundingClientRect();
       const press: Press = {
@@ -246,20 +268,45 @@ export function useSessionDrag({
         tiltFrame.current = requestAnimationFrame(settleTilt);
       };
 
+      const lift = (x: number, y: number) => {
+        draggingRef.current = true;
+        suppressClick.current = true;
+        posRef.current = { x: press.rect.left, y: press.rect.top, tilt: 0, scale: LIFT_SCALE, lastX: x };
+        document.body.classList.add("session-dragging");
+        setDrag({ date: press.date, index: press.index, overDate: latest.current.targetAt(x, y), width: press.rect.width });
+        if (!reducedMotion()) tiltFrame.current = requestAnimationFrame(settleTilt);
+        if (autoScroll) scrollFrame.current = requestAnimationFrame(edgeScroll);
+      };
+
+      // A finger lifts the card by holding still, not by moving: a move is the
+      // page scrolling. A short buzz says the card is up.
+      let holdTimer = 0;
+      if (isTouch) {
+        holdTimer = window.setTimeout(() => {
+          holdTimer = 0;
+          if (pressRef.current !== press) return;
+          navigator.vibrate?.(12);
+          lift(cursor.x, cursor.y);
+          place(cursor.x, cursor.y);
+        }, LONG_PRESS_MS);
+      }
+      // The long-press menu (Android) and the callout (iOS) would cover the card.
+      const onContextMenu = (ev: Event) => ev.preventDefault();
+
       const onMove = (ev: PointerEvent) => {
         if (ev.pointerId !== press.pointerId) return;
         cursor.x = ev.clientX;
         cursor.y = ev.clientY;
         const targetAtNow = latest.current.targetAt;
         if (!draggingRef.current) {
-          if (Math.hypot(ev.clientX - press.startX, ev.clientY - press.startY) < DRAG_THRESHOLD_PX) return;
-          draggingRef.current = true;
-          suppressClick.current = true;
-          posRef.current = { x: press.rect.left, y: press.rect.top, tilt: 0, scale: LIFT_SCALE, lastX: ev.clientX };
-          document.body.classList.add("session-dragging");
-          setDrag({ date: press.date, index: press.index, overDate: targetAtNow(ev.clientX, ev.clientY), width: press.rect.width });
-          if (!reducedMotion()) tiltFrame.current = requestAnimationFrame(settleTilt);
-          if (autoScroll) scrollFrame.current = requestAnimationFrame(edgeScroll);
+          const dist = Math.hypot(ev.clientX - press.startX, ev.clientY - press.startY);
+          if (isTouch) {
+            // Moved before the hold completed: a scroll, so let it go.
+            if (dist > TOUCH_SLOP_PX) release(null);
+            return;
+          }
+          if (dist < DRAG_THRESHOLD_PX) return;
+          lift(ev.clientX, ev.clientY);
         }
         place(ev.clientX, ev.clientY);
         const over = targetAtNow(ev.clientX, ev.clientY);
@@ -267,6 +314,8 @@ export function useSessionDrag({
       };
 
       const release = (toDate: string | null) => {
+        if (holdTimer) window.clearTimeout(holdTimer);
+        holdTimer = 0;
         pressRef.current = null;
         if (draggingRef.current) void finish(press, toDate);
         else stopListening();
@@ -294,14 +343,19 @@ export function useSessionDrag({
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onCancel);
       window.addEventListener("keydown", onKey, true);
+      if (isTouch) {
+        window.addEventListener("contextmenu", onContextMenu, true);
+      }
       cleanupRef.current = () => {
+        if (holdTimer) window.clearTimeout(holdTimer);
+        window.removeEventListener("contextmenu", onContextMenu, true);
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onCancel);
         window.removeEventListener("keydown", onKey, true);
       };
     },
-    [enabled, autoScroll, finish, stopListening],
+    [enabled, autoScroll, touch, finish, stopListening],
   );
 
   // Call first in a card's click handler: true means the click was a drag's.

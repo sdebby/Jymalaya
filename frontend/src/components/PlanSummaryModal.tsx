@@ -98,7 +98,7 @@ function Row({ row, planned }: { row: SummaryRow; planned: boolean }) {
         </h2>
         {row.status && <span style={{ fontSize: 10, color: C.mutedBright2 }}>{row.status}</span>}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "136px minmax(0, 1fr) 176px 176px", gap: 14, alignItems: "stretch" }}>
+      <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "136px minmax(0, 1fr) 176px 176px", gap: 14, alignItems: "stretch" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 7, justifyContent: "center" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
             <span style={overline}>TSS</span>
@@ -158,12 +158,14 @@ export function PlanSummaryModal({ plan, workouts, seasonPlan, primaryEvent, tsb
   return (
     <div
       onClick={onClose}
+      className="m-scrim"
       style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, padding: 24 }}
     >
       <div
         role="dialog"
         aria-label="Coach, sync summary"
         onClick={(e) => e.stopPropagation()}
+        className="m-sheet"
         style={{ width: 1000, maxWidth: "100%", maxHeight: "90vh", display: "flex", flexDirection: "column", overflow: "hidden", color: C.text, background: C.modalPanel, border: `1px solid ${C.modalBorder}`, borderTop: `4px solid ${C.form}`, borderRadius: 12, boxShadow: "0 20px 60px rgba(0,0,0,0.5)" }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 26px", borderBottom: `1px solid ${C.modalBorder}` }}>

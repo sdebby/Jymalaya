@@ -1,4 +1,5 @@
 import { C } from "../theme";
+import { useMobile } from "../mobile";
 
 // What one completed workout did to the day's Fitness, Fatigue and Form,
 // against a rest day: three slim tiles above the Training Effect dials, each a
@@ -26,7 +27,9 @@ const DOTS = 15;
 const ROW_W = 780;
 const GAP = 10;
 const DIAL_ROW = 610;
-const u = (px: number) => `min(${px}px, calc((100cqw - ${GAP}px) * ${(px / (DIAL_ROW - GAP)).toFixed(5)}))`;
+// --impact-row is the design width the container stands for: the dial row, or
+// on a phone, where the three tiles stack, one tile's share of it.
+const u = (px: number) => `min(${px}px, calc((100cqw - ${GAP}px) * ${px} / var(--impact-row, ${DIAL_ROW - GAP})))`;
 
 export function loadImpact(tss: number): { ctl: number; atl: number; tsb: number } {
   const ctl = tss / CTL_DAYS;
@@ -93,14 +96,15 @@ function ImpactTile({ name, abbr, value, color }: { name: string; abbr: string; 
 // only for a workout with a positive TSS.
 export function LoadImpactSection({ tss }: { tss: number }) {
   const { ctl, atl, tsb } = loadImpact(tss);
+  const mobile = useMobile();
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Load impact</span>
         <span style={{ fontSize: 12, color: C.mutedBright }}>{Math.round(tss)} TSS against a rest day · 1 dot = 1 point</span>
       </div>
-      <div style={{ width: "100%", maxWidth: ROW_W, margin: "0 auto", containerType: "inline-size" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: GAP }}>
+      <div style={{ width: "100%", maxWidth: ROW_W, margin: "0 auto", containerType: "inline-size", ["--impact-row" as string]: mobile ? Math.round((DIAL_ROW - 3 * GAP) / 3) : undefined }}>
+        <div style={{ display: "grid", gridTemplateColumns: mobile ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))", gap: mobile ? 6 : GAP }}>
           <ImpactTile name="Fitness" abbr="CTL" value={ctl} color={C.ctl} />
           <ImpactTile name="Fatigue" abbr="ATL" value={atl} color={C.atl} />
           <ImpactTile name="Form" abbr="TSB" value={tsb} color={C.tsb} />

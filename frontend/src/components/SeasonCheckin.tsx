@@ -131,7 +131,7 @@ export function CheckinCard({ plan, onChanged }: { plan: SeasonPlan; onChanged: 
           </span>
         </Box>
 
-        <div role="radiogroup" aria-label="Next week's load" style={{ display: "flex", gap: 8, flex: 1, minWidth: 420 }}>
+        <div role="radiogroup" aria-label="Next week's load" className="m-nomin m-wrap" style={{ display: "flex", gap: 8, flex: 1, minWidth: 420 }}>
           {ci.options.map((o) => {
             const on = choice === o.choice;
             const recommended = o.choice === ci.recommended;

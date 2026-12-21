@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { C } from "../theme";
 import { Card } from "./primitives";
 import type { KpiData } from "../derive";
+import { useMobile } from "../mobile";
 
 // The eight KPI tiles of the load block, each drawing its number on a scale
 // (handoff: assets/KpiGridVisual.tsx). The number always stays on the tile; the
@@ -181,8 +182,16 @@ function SessionsTile({ count, days, letters }: { count: number; days: number[];
 
 export function KpiGrid({ data }: { data: KpiData }) {
   const ifText = isNaN(data.intensity) ? "—" : data.intensity.toFixed(2);
+  // A phone: 2 x 4, each row at the height a desktop row gets.
+  const mobile = useMobile();
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gridTemplateRows: "repeat(2, minmax(0, 1fr))", gap: 10, height: 216 }}>
+    <div
+      style={
+        mobile
+          ? { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridTemplateRows: "repeat(4, 103px)", gap: 8 }
+          : { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gridTemplateRows: "repeat(2, minmax(0, 1fr))", gap: 10, height: 216 }
+      }
+    >
       <BarTile label="Weekly Volume" value={data.volumeH} unit="h" sub={data.volumeSub} max={15} maxLabel="15 h"
         ariaLabel={`Weekly volume ${data.volumeH} hours on a scale of 0 to 15`} />
       <GaugeTile label="Fitness · CTL" color={C.ctl} value={data.ctl} display={String(data.ctl)}

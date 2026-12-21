@@ -230,6 +230,7 @@ export function CoachChat({
   dropHint = null,
   onClearAttachment,
   onPlanUpdated,
+  fill = false,
 }: {
   workouts: WorkoutRow[];
   plan: Plan | null;
@@ -239,6 +240,8 @@ export function CoachChat({
   dropHint?: { color: string; over: boolean } | null;
   onClearAttachment: () => void;
   onPlanUpdated: () => void;
+  // The phone layout: the chat is a whole tab and fills its height.
+  fill?: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMsg[]>(() => {
     const saved = loadChat();
@@ -288,8 +291,12 @@ export function CoachChat({
   useEffect(() => {
     if (attachment) {
       const dropped = attachment.kind === "workout" && !!attachment.droppedAt;
-      if (!dropped) scrollRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-      inputRef.current?.focus({ preventScroll: dropped });
+      // A phone already shows the chat as its own tab, and focusing would throw
+      // the keyboard over the chip the athlete has just brought in.
+      if (!fill) {
+        if (!dropped) scrollRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+        inputRef.current?.focus({ preventScroll: dropped });
+      }
       setIncludeContext((on) => {
         if (!on) saveIncludeContext(true);
         return true;
@@ -467,11 +474,53 @@ export function CoachChat({
       : { border: `1px dashed ${C.muted}` }
     : {};
 
+  const contextSwitch = (
+    <div
+      onClick={toggleContext}
+      title={
+        includeContext
+          ? "Your training data, plan and form are sent with the question — switch off for general questions"
+          : "No training data is sent — the coach answers general questions only, and cannot change your plan"
+      }
+      style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer", flex: "none", padding: "0 2px", userSelect: "none" }}
+    >
+      {/* Pill switch: the track carries the state colour, the knob slides. */}
+      <span
+        style={{
+          width: 26,
+          height: 15,
+          borderRadius: 999,
+          flex: "none",
+          display: "flex",
+          alignItems: "center",
+          padding: 2,
+          background: includeContext ? C.form : C.inner2,
+          border: `1px solid ${includeContext ? C.form : C.cardBorder}`,
+          transition: "background .15s, border-color .15s",
+        }}
+      >
+        <span
+          style={{
+            width: 11,
+            height: 11,
+            borderRadius: "50%",
+            background: includeContext ? "#fff" : C.muted2,
+            transform: `translateX(${includeContext ? 11 : 0}px)`,
+            transition: "transform .15s, background .15s",
+          }}
+        />
+      </span>
+      <span style={{ fontSize: 11, color: includeContext ? C.textChip : C.muted }}>
+        Include context
+      </span>
+    </div>
+  );
+
   return (
     <div
       data-chat-drop
       className="chat-drop-zone"
-      style={{ background: C.card, border: `1px solid ${C.cardBorder}`, borderRadius: 3, display: "flex", flexDirection: "column", height: 440, ...dropStyle }}
+      style={{ background: C.card, border: `1px solid ${C.cardBorder}`, borderRadius: 3, display: "flex", flexDirection: "column", height: fill ? "100%" : 440, minHeight: 0, ...dropStyle }}
     >
       <div style={{ padding: "11px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${C.cardBorder}` }}>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
@@ -480,31 +529,33 @@ export function CoachChat({
           </div>
           <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.25 }}>
             <span style={{ fontSize: 12, fontWeight: 600, color: C.text }}>Coach</span>
-            <span style={{ fontSize: 10, color: C.muted }}>Ask about your training · last 7 days saved</span>
+            <span style={{ fontSize: 10, color: C.muted }}>{fill ? "last 7 days saved" : "Ask about your training · last 7 days saved"}</span>
           </div>
         </div>
+        {/* On a phone the switch moves up here, leaving the input row its width. */}
+        {fill && <div style={{ marginLeft: "auto", marginRight: 12 }}>{contextSwitch}</div>}
         <div
           onClick={resetChat}
           title="Clear the saved conversation"
-          style={{ cursor: "pointer", fontSize: 10.5, color: C.muted, border: `1px solid ${C.cardBorder}`, borderRadius: 4, padding: "3px 9px" }}
+          style={{ cursor: "pointer", fontSize: fill ? 12 : 10.5, color: C.muted, border: `1px solid ${C.cardBorder}`, borderRadius: 4, padding: fill ? "6px 11px" : "3px 9px" }}
         >
           Clear
         </div>
       </div>
 
-      <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+      <div ref={scrollRef} style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: fill ? 12 : 16, display: "flex", flexDirection: "column", gap: 12 }}>
         {messages.map((m, i) => (
           <div key={i} style={{ display: "flex", flexDirection: "column", gap: 3, alignItems: m.role === "user" ? "flex-end" : "flex-start" }}>
             <div
               style={{
-                maxWidth: "76%",
+                maxWidth: fill ? "88%" : "76%",
                 background: m.role === "user" ? C.form : C.inner2,
                 border: `1px solid ${m.role === "user" ? C.form : C.cardBorder}`,
                 color: m.role === "user" ? "#fff" : m.error ? C.red : "#dfe0e6",
                 fontWeight: m.error ? 700 : undefined,
                 borderRadius: 10,
                 padding: "9px 13px",
-                fontSize: 12.5,
+                fontSize: fill ? 14 : 12.5,
                 lineHeight: 1.55,
                 // Markdown supplies its own block layout for coach replies.
                 whiteSpace: m.role === "user" || m.error ? "pre-wrap" : "normal",
@@ -544,12 +595,13 @@ export function CoachChat({
         )}
       </div>
 
-      <div style={{ padding: "0 16px 10px", display: "flex", gap: 8, flexWrap: "wrap" }}>
+      {/* One sideways-scrolling row on a phone, so the chips never eat the messages. */}
+      <div className={fill ? "m-hscroll" : undefined} style={{ padding: fill ? "0 12px 8px" : "0 16px 10px", display: "flex", gap: 8, flexWrap: "wrap" }}>
         {!loading && suggestions.map((s) => (
           <div
             key={s}
             onClick={() => ask(s)}
-            style={{ cursor: "pointer", fontSize: 11, color: C.textChip, background: C.inner2, border: `1px solid ${C.cardBorder}`, borderRadius: 14, padding: "5px 11px" }}
+            style={{ cursor: "pointer", fontSize: fill ? 13 : 11, color: C.textChip, background: C.inner2, border: `1px solid ${C.cardBorder}`, borderRadius: 16, padding: fill ? "8px 13px" : "5px 11px", whiteSpace: fill ? "nowrap" : undefined }}
           >
             {s}
           </div>
@@ -604,14 +656,14 @@ export function CoachChat({
           <span
             onClick={onClearAttachment}
             title="Detach"
-            style={{ cursor: "pointer", marginLeft: "auto", fontSize: 12, color: C.muted, lineHeight: 1 }}
+            style={{ cursor: "pointer", marginLeft: "auto", fontSize: 12, color: C.muted, lineHeight: 1, padding: fill ? 8 : 0, margin: fill ? "-8px -8px -8px auto" : undefined }}
           >
             ✕
           </span>
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderTop: `1px solid ${C.cardBorder}` }}>
+      <div style={{ display: "flex", gap: 8, padding: fill ? "8px 10px" : "12px 16px", borderTop: `1px solid ${C.cardBorder}` }}>
         <input
           ref={inputRef}
           value={input}
@@ -625,54 +677,23 @@ export function CoachChat({
               setInput(cmdHints[0].cmd + " ");
             }
           }}
+          enterKeyHint="send"
           placeholder={
-            attachment
+            fill
+              ? attachment
+                ? "ask about this workout"
+                : includeContext
+                  ? "ask your coach, or /help"
+                  : "a general question"
+              : attachment
               ? "ask about the attached workout — why? too hard? make it shorter?"
               : includeContext
                 ? "e.g. what should I do tomorrow? — or /help"
                 : "e.g. what should I eat before a half? — general questions only"
           }
-          style={{ flex: 1, background: C.bar, border: `1px solid ${C.cardBorder}`, borderRadius: 6, padding: "9px 12px", fontSize: 12.5, color: C.text, outline: "none", fontFamily: "inherit" }}
+          style={{ flex: 1, minWidth: 0, background: C.bar, border: `1px solid ${C.cardBorder}`, borderRadius: 6, padding: fill ? "10px 12px" : "9px 12px", fontSize: 12.5, color: C.text, outline: "none", fontFamily: "inherit" }}
         />
-        <div
-          onClick={toggleContext}
-          title={
-            includeContext
-              ? "Your training data, plan and form are sent with the question — switch off for general questions"
-              : "No training data is sent — the coach answers general questions only, and cannot change your plan"
-          }
-          style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer", flex: "none", padding: "0 2px", userSelect: "none" }}
-        >
-          {/* Pill switch: the track carries the state colour, the knob slides. */}
-          <span
-            style={{
-              width: 26,
-              height: 15,
-              borderRadius: 999,
-              flex: "none",
-              display: "flex",
-              alignItems: "center",
-              padding: 2,
-              background: includeContext ? C.form : C.inner2,
-              border: `1px solid ${includeContext ? C.form : C.cardBorder}`,
-              transition: "background .15s, border-color .15s",
-            }}
-          >
-            <span
-              style={{
-                width: 11,
-                height: 11,
-                borderRadius: "50%",
-                background: includeContext ? "#fff" : C.muted2,
-                transform: `translateX(${includeContext ? 11 : 0}px)`,
-                transition: "transform .15s, background .15s",
-              }}
-            />
-          </span>
-          <span style={{ fontSize: 11, color: includeContext ? C.textChip : C.muted }}>
-            Include context
-          </span>
-        </div>
+        {!fill && contextSwitch}
         {loading ? (
           <div
             onClick={stop}

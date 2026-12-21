@@ -3,6 +3,7 @@ import { C } from "../theme";
 import { SettingsModal } from "./SettingsModal";
 import type { AppSettings } from "../settings";
 import type { SyncStatus } from "../types";
+import { useMobile } from "../mobile";
 
 // Human wording for the backend's live sync_phase keys. Unknown/future keys
 // fall back to plain "Syncing…".
@@ -43,8 +44,66 @@ export function TopBar({
   showSettings: boolean;
   onShowSettings: (open: boolean) => void;
 }) {
+  const mobile = useMobile();
   const last = status?.last_sync ? new Date(status.last_sync).toLocaleString() : "never";
   const busy = syncing || replanning;
+  const settingsModal = showSettings && (
+    <SettingsModal settings={settings} onClose={() => onShowSettings(false)} onSave={onSettingsChange} onDataDeleted={onDataDeleted} onRecalculated={onRecalculated} onInstructionsSaved={onInstructionsSaved} />
+  );
+  if (mobile) {
+    // Phone: the title and a short last-sync line, then the three controls at
+    // touch size. The long sync-phase wording goes on a strip under the bar,
+    // where it does not push the buttons around.
+    const lastShort = status?.last_sync
+      ? new Date(status.last_sync).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })
+      : "never";
+    const btn = { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, height: 36, borderRadius: 6, fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", fontFamily: "inherit" } as const;
+    return (
+      <div style={{ background: C.bar, borderBottom: `1px solid ${C.border}`, paddingTop: "env(safe-area-inset-top)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px" }}>
+          <Logo />
+          <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: C.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Jymalaya</div>
+            <div style={{ fontSize: 10.5, color: C.muted, whiteSpace: "nowrap" }}>Synced {lastShort}</div>
+          </div>
+          <button
+            type="button"
+            onClick={busy ? undefined : onReplan}
+            disabled={busy}
+            aria-label="Re-sync plan"
+            style={{ ...btn, padding: "0 11px", background: "#181b1f", border: `1px solid ${C.cardBorder}`, color: C.textChip, opacity: busy && !replanning ? 0.5 : 1 }}
+          >
+            {replanning && <Spinner />}
+            {replanning ? "Planning" : "Re-plan"}
+          </button>
+          <button
+            type="button"
+            onClick={busy ? undefined : onSync}
+            disabled={busy}
+            style={{ ...btn, padding: "0 14px", minWidth: 74, background: syncing ? C.cardBorder : C.form, border: "none", color: "#fff", opacity: replanning ? 0.5 : 1 }}
+          >
+            {syncing && <Spinner />}
+            {syncing ? "Syncing" : "Sync"}
+          </button>
+          <button
+            type="button"
+            onClick={() => onShowSettings(true)}
+            title="Settings"
+            aria-label="Settings"
+            style={{ ...btn, width: 36, padding: 0, flex: "none", background: "#181b1f", border: `1px solid ${C.cardBorder}`, fontSize: 17, color: C.textChip }}
+          >
+            ⚙
+          </button>
+        </div>
+        {syncing && (
+          <div role="status" style={{ padding: "5px 12px", fontSize: 11.5, color: C.form, background: "#121a26", borderTop: `1px solid ${C.border}` }}>
+            {(syncPhase && PHASE_LABELS[syncPhase]) || "Syncing…"}
+          </div>
+        )}
+        {settingsModal}
+      </div>
+    );
+  }
   return (
     <div
       style={{
@@ -119,9 +178,7 @@ export function TopBar({
           ⚙
         </button>
       </div>
-      {showSettings && (
-        <SettingsModal settings={settings} onClose={() => onShowSettings(false)} onSave={onSettingsChange} onDataDeleted={onDataDeleted} onRecalculated={onRecalculated} onInstructionsSaved={onInstructionsSaved} />
-      )}
+      {settingsModal}
     </div>
   );
 }

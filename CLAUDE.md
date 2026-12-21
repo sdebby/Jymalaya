@@ -196,6 +196,11 @@ the analysis, the next plan and the coach chat feed back against what was asked
 (completed / modified / missed / extra, plus a target hit rate). See the
 decisions bullet below.
 
+Also built (2026-12-21): the **phone layout** -- at 1000px wide and below the
+same dashboard becomes a tabbed single-column app (Today / Load / Trends /
+Coach) with touch-sized controls, full-screen modal sheets and a long press to
+move a planned session. See the decisions bullet below.
+
 ## Authoritative spec
 
 `assets/PRD.md` (Jymalaya AI Coach v1.1) — full architecture, data model, TSS/CTL/ATL/TSB
@@ -1300,6 +1305,45 @@ Row order lives in `frontend/src/App.tsx`.
   day in intervals.icu and on the watch, since nothing records what was sent. The
   athlete sends it again from the new day and removes the old entry there.
   `tests/test_plan_move_route.py` pins the route.
+- **Phone layout (2026-12-21, the athlete's ask)**: one codebase, no separate
+  app. `src/mobile.ts` holds the breakpoint (`MOBILE_MAX_WIDTH`, 1000px: phones
+  either way round and tablets in portrait; the desktop grid needs far more),
+  `useIsMobile()` and `MobileContext`; `App.tsx` builds every panel once and
+  places it in the desktop page or in `MobileShell`. Things easy to re-break:
+  (1) **Tabs, the athlete's pick over one long scroll**: Today (events row,
+  Next 7 Days, Past Training -- both as day lists, newest first in the past),
+  Load (season plan, load block, HRV / RHR, Training Days), Trends
+  (disciplines, distributions, pace, VO2max), Coach (the chat at full height).
+  Text labels only (`MobileTabBar`). Every tab stays mounted, hidden, so the
+  chat keeps its conversation and an in-flight answer; each tab keeps its own
+  scroll; the open tab is `tricoach.mobileTab` in localStorage.
+  (2) **Styling is two layers**: structure through `useMobile()` in the
+  components, and simple overrides as `m-*` classes with `!important` under a
+  `@media (max-width: 1000px)` in `index.css` (`m-1col`, `m-2col`, `m-sheet`,
+  `m-dialog`, `m-wrap`, ...), since every style is inline. **The media query and
+  `MOBILE_MAX_WIDTH` must stay equal.** Below the breakpoint nothing desktop
+  changes; above it the classes do nothing.
+  (3) **Modals**: big ones are full-screen sheets (`m-scrim` + `m-sheet`, on
+  `ModalScrim` / `ModalShell` and each own-scrim modal), small ones rise from
+  the bottom (`m-scrim-dialog` + `m-dialog`). A new modal needs the classes.
+  The sticky header is z-index 45, above the tab bar (40), because Settings
+  opens from inside it.
+  (4) **Touch drag**: `useSessionDrag({ touch })` lifts a plan card after a
+  380 ms still press (a move first is a scroll), then blocks scrolling through
+  a document `touchmove` listener that is non-passive for as long as touch
+  drags are on -- the browser decides at touchstart whether a touch may
+  scroll, so adding it at the lift is too late. Edge auto-scroll is on. The
+  workout-to-chat drag is off on a phone (the chat is another tab): Ask coach
+  attaches the workout and switches to the Coach tab, which does not focus
+  the input (the keyboard would cover the chip).
+  (5) **Keyboard**: the viewport meta has `interactive-widget=resizes-content`
+  and `viewport-fit=cover`; the chat tab sizes itself with `100dvh` less the
+  measured header, and the tab bar steps aside while a text field has focus.
+  Inputs are 16px on a phone (iOS zooms into anything smaller). Charts need
+  no change: a tap fires the compatibility mouse events their tooltips use.
+  (6) `public/manifest.webmanifest` lets the page be added to a home screen.
+  The dev server listens on localhost only; a phone reaches the container
+  (port 8090) or a dev server started with `--host`.
 - **Dragging a workout into the chat (2026-12-18, the athlete's ask)**:
   `useWorkoutChatDrag` in `Sections.tsx`, on Past Training's cards and the
   completed cards on the Predicted Week's tiles, over the same
@@ -1821,6 +1865,7 @@ data/season_plan.json             # the season plan (gitignored)
 data/analyses/<activity_id>.json  # cached workout analyses (gitignored)
 tests/                   # pytest; fakes only, no network/credentials
 frontend/                # React + Vite implementation of the Option A dashboard
+                         # (src/mobile.ts + MobileShell in App.tsx: the phone layout)
 ```
 
 ## Build order (Phase 1 — see PRD §12) — all done
@@ -1841,7 +1886,7 @@ frontend/                # React + Vite implementation of the Option A dashboard
 Also built beyond the PRD milestones: the Option A frontend; dashboard MFA code
 entry (`POST /api/sync/mfa` + modal); live sync-phase in the Sync button; coach chat
 plan-editing tools with attach-a-workout; athlete profile settings UI; full
-data reset (`DELETE /api/data`); the running/cycling VO2max panel (56 daily
+data reset (`DELETE /api/data`); the phone layout; the running/cycling VO2max panel (56 daily
 points); post-workout analysis; the 60-day Training Days grid; the Phase 2
 container stack; plan changes that survive a re-sync (athlete-requested
 days); Send to device through intervals.icu; the event Participating toggle;

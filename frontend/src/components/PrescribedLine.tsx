@@ -83,7 +83,8 @@ export function PrescribedLine({ activityId, onRelinked }: { activityId: string;
           fontWeight: 600,
           outline: "none",
           cursor: saving ? "default" : "pointer",
-          maxWidth: 340,
+          maxWidth: "min(340px, 100%)",
+          minWidth: 0,
         }}
       >
         {current === "" && <option value="">Change</option>}

@@ -19,6 +19,7 @@ import { SessionModal } from "./SessionModal";
 import { WorkoutModal } from "./WorkoutModal";
 import { ChatIcon } from "./ChatIcon";
 import { KpiGrid } from "./KpiGrid";
+import { useMobile } from "../mobile";
 import type { CoachAttachment, RaceEvent, Plan, PlanDay, PlanAttachment, PlanSession, WorkoutRow } from "../types";
 
 const WINDOW_OPTIONS = [
@@ -50,7 +51,7 @@ export function TrainingLoadAndKpis({ vm, plan }: { vm: ViewModel; plan: Plan | 
   const streak = formZoneStreak(vm.loadChart.tsb);
   const domain = vm.hasLoad ? formZoneDomain(vm.loadChart.tsb) : null;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 760px", gap: 10 }}>
+    <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "1fr 760px", gap: 10 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
         <Card style={{ height: 246 }}>
           <CardHead title="Training Load — Fitness · Fatigue · Form" right="CTL / ATL / TSB · 8 weeks" />
@@ -205,7 +206,7 @@ export function Disciplines({ workouts }: { workouts: WorkoutRow[] }) {
           ))}
         </select>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 10 }}>
+      <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 10 }}>
       {cards.map((d) => (
         <Card key={d.name} accent={d.color} style={{ padding: "12px 14px", gap: 10 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -244,7 +245,7 @@ export function Distributions({ vm }: { vm: ViewModel }) {
   return (
     // Heart-Rate Zones is 30% narrower than an even third, and the two cards
     // either side split the freed width equally (1.15 + 0.7 + 1.15 = 3).
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.15fr) minmax(0, 0.7fr) minmax(0, 1.15fr)", gap: 10 }}>
+    <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.15fr) minmax(0, 0.7fr) minmax(0, 1.15fr)", gap: 10 }}>
       <Card style={{ height: 222 }}>
         <CardHead title={<>Weekly TSS &amp; Volume <span style={{ color: C.muted, fontWeight: 400 }}>· last 8 weeks</span></>} />
         <ChartBox>
@@ -318,20 +319,21 @@ function orderDays(days: PlanDay[], settings: AppSettings) {
 // A completed workout's card: in Past Training, on today's Predicted Week tile,
 // and carried under the cursor to the coach chat.
 function WorkoutCardBody({ workout: w }: { workout: WorkoutRow }) {
+  const m = useMobile();
   return (
     <>
-      <div style={{ fontSize: 10, fontWeight: 500, color: "#dfe0e6", lineHeight: 1.25 }}>
+      <div style={{ fontSize: m ? 13.5 : 10, fontWeight: 500, color: "#dfe0e6", lineHeight: 1.25 }}>
         {w.title || w.discipline}
       </div>
-      <span style={{ fontSize: 9, color: C.muted2 }}>
+      <span style={{ fontSize: m ? 11.5 : 9, color: C.muted2 }}>
         {w.duration_sec != null ? Math.round(w.duration_sec / 60) : "—"} min · {w.tss != null ? Math.round(w.tss) : "—"} TSS
       </span>
     </>
   );
 }
 
-function workoutCardStyle(w: WorkoutRow): React.CSSProperties {
-  return { background: C.pastInner2, borderLeft: `3px solid ${DISCIPLINE_COLOR[w.discipline] ?? C.muted}`, borderRadius: 2, padding: "5px 7px", display: "flex", flexDirection: "column", gap: 2 };
+function workoutCardStyle(w: WorkoutRow, mobile = false): React.CSSProperties {
+  return { background: C.pastInner2, borderLeft: `3px solid ${DISCIPLINE_COLOR[w.discipline] ?? C.muted}`, borderRadius: 2, padding: mobile ? "9px 11px" : "5px 7px", display: "flex", flexDirection: "column", gap: mobile ? 3 : 2 };
 }
 
 // While a completed workout is carried: the chat shows it takes the drop, in the
@@ -396,10 +398,13 @@ function useWorkoutChatDrag({
     },
     [find, onAskCoach],
   );
+  // On a phone the chat is another tab: Ask coach in the workout's modal takes
+  // it there instead.
+  const mobile = useMobile();
   const { drag, landing, onPointerDown, consumeDragClick, attachFloat } = useSessionDrag({
     canDrop: canDropOnChat,
     onDrop,
-    enabled: true,
+    enabled: !mobile,
     targetAt: chatAt,
     landingSlot: chatSlot,
     autoScroll: true,
@@ -430,7 +435,7 @@ function useWorkoutChatDrag({
         if (consumeDragClick()) return;
         open();
       },
-      title: "Click for workout details, drag to the coach chat",
+      title: mobile ? undefined : "Click for workout details, drag to the coach chat",
       // The space it left while the copy is carried; hidden while the copy flies back.
       liftStyle: (lifted ? { opacity: 0.28, outline: `1px dashed ${C.muted}`, outlineOffset: -1 } : inFlight ? { opacity: 0 } : {}) as React.CSSProperties,
     };
@@ -442,7 +447,7 @@ function useWorkoutChatDrag({
           <div
             ref={attachFloat}
             style={{
-              ...workoutCardStyle(carried),
+              ...workoutCardStyle(carried, mobile),
               position: "fixed",
               left: 0,
               top: 0,
@@ -465,8 +470,9 @@ function useWorkoutChatDrag({
 // A completed workout's card with the drag to the chat on it.
 function DraggableWorkoutCard({ workout, props }: { workout: WorkoutRow; props: ReturnType<ReturnType<typeof useWorkoutChatDrag>["cardProps"]> }) {
   const { liftStyle, ...handlers } = props;
+  const mobile = useMobile();
   return (
-    <div {...handlers} style={{ ...workoutCardStyle(workout), cursor: "grab", ...liftStyle }}>
+    <div {...handlers} style={{ ...workoutCardStyle(workout, mobile), cursor: mobile ? "pointer" : "grab", ...liftStyle }}>
       <WorkoutCardBody workout={workout} />
     </div>
   );
@@ -477,6 +483,7 @@ function DraggableWorkoutCard({ workout, props }: { workout: WorkoutRow; props: 
 // whole card is painted dark blue to mark it as history.
 export function PastWeek({ workouts, onAskCoach, onChatDropHint }: { workouts: WorkoutRow[]; onAskCoach: (a: CoachAttachment) => void; onChatDropHint?: (hint: ChatDropHint | null) => void }) {
   const [detail, setDetail] = useState<{ workout: WorkoutRow; date: string; dayName: string } | null>(null);
+  const mobile = useMobile();
   const days = useMemo(() => {
     const out: { date: string; dayName: string; dayLong: string; rows: WorkoutRow[] }[] = [];
     for (let delta = 7; delta >= 1; delta--) {
@@ -526,23 +533,37 @@ export function PastWeek({ workouts, onAskCoach, onChatDropHint }: { workouts: W
   return (
     <Card style={cardStyle}>
       <CardHead title={title} right={`Completed ${totalHours.toFixed(1)} h · ${Math.round(totalTss)} TSS`} />
-      <div style={{ padding: "10px 13px 13px", display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 8 }}>
-        {days.map(({ date, dayName, dayLong, rows }) => {
+      <div style={{ padding: mobile ? "10px 10px 12px" : "10px 13px 13px", display: "grid", gridTemplateColumns: mobile ? "minmax(0, 1fr)" : "repeat(7,1fr)", gap: 8 }}>
+        {/* Newest first on a phone, where the list reads top-down from today. */}
+        {(mobile ? [...days].reverse() : days).map(({ date, dayName, dayLong, rows }) => {
           const dayTss = rows.reduce((s, w) => s + (w.tss || 0), 0);
           const dayMin = rows.reduce((s, w) => s + (w.duration_sec || 0), 0) / 60;
           return (
             <div
               key={date}
-              style={{ background: C.pastInner, border: `1px solid ${C.pastBorder}`, borderRadius: 3, padding: 8, display: "flex", flexDirection: "column", gap: 6, minHeight: 150 }}
+              style={{ background: C.pastInner, border: `1px solid ${C.pastBorder}`, borderRadius: 3, padding: mobile ? 10 : 8, display: "flex", flexDirection: "column", gap: 6, minHeight: mobile ? 0 : 150 }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                <span style={{ fontSize: 12, fontWeight: 600, color: C.textSoft }}>{dayName}</span>
-                <span style={{ fontSize: 9, color: C.muted }}>{monthDay(date)}</span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                <span style={{ fontSize: mobile ? 14 : 12, fontWeight: 600, color: C.textSoft }}>
+                  {mobile ? dayLong : dayName}
+                  {mobile && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 400, color: C.muted }}>{monthDay(date)}</span>}
+                </span>
+                {mobile ? (
+                  rows.length === 0 ? (
+                    <span style={{ fontSize: 12, color: C.muted }}>Rest</span>
+                  ) : (
+                    <span style={{ fontSize: 11, color: C.muted }}>{(dayMin / 60).toFixed(1)} h · {Math.round(dayTss)} TSS</span>
+                  )
+                ) : (
+                  <span style={{ fontSize: 9, color: C.muted }}>{monthDay(date)}</span>
+                )}
               </div>
               {rows.length === 0 ? (
+                !mobile && (
                 <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: C.muted }}>
                   Rest
                 </div>
+                )
               ) : (
                 rows.map((w, i) => (
                   <DraggableWorkoutCard
@@ -552,9 +573,11 @@ export function PastWeek({ workouts, onAskCoach, onChatDropHint }: { workouts: W
                   />
                 ))
               )}
-              <div style={{ marginTop: "auto", fontSize: 9, color: C.muted }}>
-                Σ {(dayMin / 60).toFixed(1)} h · {Math.round(dayTss)} TSS
-              </div>
+              {!mobile && (
+                <div style={{ marginTop: "auto", fontSize: 9, color: C.muted }}>
+                  Σ {(dayMin / 60).toFixed(1)} h · {Math.round(dayTss)} TSS
+                </div>
+              )}
             </div>
           );
         })}
@@ -579,13 +602,14 @@ const WEEKDAY_KEYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "f
 // A planned session's card: in its day tile, and carried under the cursor. The
 // footer slot holds "ask coach", which the carried copy has no use for.
 function PlanSessionCard({ session: s, race, footer }: { session: PlanSession; race: boolean; footer?: ReactNode }) {
+  const m = useMobile();
   return (
     <>
-      <div style={{ fontSize: 10, fontWeight: race ? 700 : 500, color: race ? C.white : "#dfe0e6", lineHeight: 1.25 }}>
+      <div style={{ fontSize: m ? 13.5 : 10, fontWeight: race ? 700 : 500, color: race ? C.white : "#dfe0e6", lineHeight: 1.25 }}>
         {s.title || `${s.discipline} ${s.type ?? ""}`}
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <span style={{ fontSize: 9, color: race ? C.textChip : C.muted2 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: m ? "center" : "baseline" }}>
+        <span style={{ fontSize: m ? 11.5 : 9, color: race ? C.textChip : C.muted2 }}>
           {s.duration_min ?? "—"} min · {s.estimated_tss ?? "—"} TSS
         </span>
         {footer}
@@ -594,12 +618,12 @@ function PlanSessionCard({ session: s, race, footer }: { session: PlanSession; r
   );
 }
 
-function sessionCardStyle(s: PlanSession, race: boolean): React.CSSProperties {
+function sessionCardStyle(s: PlanSession, race: boolean, mobile = false): React.CSSProperties {
   return {
     background: race ? "rgba(0,0,0,.28)" : C.inner2,
     borderLeft: `3px solid ${race ? C.yellow : DISCIPLINE_COLOR[s.discipline] ?? C.muted}`,
     borderRadius: 2,
-    padding: "5px 7px",
+    padding: mobile ? "9px 11px" : "5px 7px",
     display: "flex",
     flexDirection: "column",
     gap: 2,
@@ -609,6 +633,8 @@ function sessionCardStyle(s: PlanSession, race: boolean): React.CSSProperties {
 export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, onMoveSession, onChatDropHint, locked }: { plan: Plan | null; settings: AppSettings; workouts: WorkoutRow[]; events: RaceEvent[]; onAskCoach: (a: CoachAttachment) => void; onMoveSession: (fromDate: string, sessionIndex: number, toDate: string) => Promise<void>; onChatDropHint?: (hint: ChatDropHint | null) => void; locked: boolean }) {
   const [detail, setDetail] = useState<PlanAttachment | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
+  // A phone lists the days top to bottom; a card lifts on a long press.
+  const mobile = useMobile();
   // recommendation is the coach's rest rationale, only set when the athlete
   // trained on a day the plan marked as rest.
   const [override, setOverride] = useState<{ workout: WorkoutRow; date: string; dayName: string; recommendation?: string } | null>(null);
@@ -668,7 +694,7 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
     },
     [onMoveSession],
   );
-  const { drag, landing, settled, onPointerDown, consumeDragClick, attachFloat } = useSessionDrag({ canDrop, onDrop: handleDrop, enabled: !locked });
+  const { drag, landing, settled, onPointerDown, consumeDragClick, attachFloat } = useSessionDrag({ canDrop, onDrop: handleDrop, enabled: !locked, touch: mobile, autoScroll: mobile });
   // Which card the carried copy stands for, fixed at the lift: the plan moves
   // under it on a drop, and the copy must not change while it flies.
   const [carried, setCarried] = useState<PlanSession | null>(null);
@@ -712,12 +738,17 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
     <Card>
       <CardHead
         title="Training — Next 7 Days"
-        right={`Planned ${totalHours.toFixed(1)} h · ${Math.round(totalTss)} TSS · ${plan.periodization_phase ?? ""} week`}
+        right={`Planned ${totalHours.toFixed(1)} h · ${Math.round(totalTss)} TSS${mobile ? "" : ` · ${plan.periodization_phase ?? ""} week`}`}
       />
+      {mobile && (
+        <div style={{ padding: "4px 13px 0", fontSize: 11, color: C.muted }}>
+          {plan.periodization_phase ? `${plan.periodization_phase} week · ` : ""}hold a session to move it to another day
+        </div>
+      )}
       {moveError && (
         <div style={{ padding: "8px 13px 0", fontSize: 11, color: C.red }}>Could not move the session: {moveError}</div>
       )}
-      <div style={{ padding: "10px 13px 13px", display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 8 }}>
+      <div style={{ padding: mobile ? "10px 10px 12px" : "10px 13px 13px", display: "grid", gridTemplateColumns: mobile ? "minmax(0, 1fr)" : "repeat(7,1fr)", gap: 8 }}>
         {ordered.map(({ day: d, scheduledRecovery, forcedRest, isRest }) => {
           const isToday = d.date === todayISO();
           // Completed work is shown on every past/current day, not just rest
@@ -772,14 +803,14 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
               className="plan-day-tile"
               data-plan-date={d.date}
               data-plan-refused={refused}
-              style={{ ...tileStyle, ...dropStyle, borderRadius: 3, padding: 8, display: "flex", flexDirection: "column", gap: 6, minHeight: 150 }}
+              style={{ ...tileStyle, ...dropStyle, borderRadius: 3, padding: mobile ? 10 : 8, display: "flex", flexDirection: "column", gap: 6, minHeight: mobile ? 0 : 150 }}
             >
               {race && (
                 <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 4, background: `linear-gradient(90deg, ${C.form}, ${C.fat}, ${C.fit})` }} />
               )}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                <span style={{ fontSize: 12, fontWeight: race ? 800 : 600, color: race ? C.white : C.textSoft }}>
-                  {String(d.day_name).slice(0, 3)}
+                <span style={{ fontSize: mobile ? 14 : 12, fontWeight: race ? 800 : 600, color: race ? C.white : C.textSoft }}>
+                  {mobile ? d.day_name : String(d.day_name).slice(0, 3)}
                   {race ? (
                     <span style={{ marginLeft: 5, padding: "1px 4px", borderRadius: 2, background: C.yellow, fontSize: 8, fontWeight: 800, color: C.pageBg, textTransform: "uppercase", letterSpacing: ".06em" }}>race day</span>
                   ) : (
@@ -798,7 +829,11 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                     </span>
                   )}
                 </span>
-                <span style={{ fontSize: 9, color: race ? C.yellow : C.muted }}>{monthDay(d.date)}</span>
+                <span style={{ fontSize: mobile ? 11 : 9, color: race ? C.yellow : C.muted, whiteSpace: "nowrap" }}>
+                  {monthDay(d.date)}
+                  {/* The day's total sits on the header line on a phone. */}
+                  {mobile && !(isRest && !hasActual) && ` · ${(dayMin / 60).toFixed(1)} h · ${Math.round(dayTss)} TSS${hasActual ? " actual" : ""}`}
+                </span>
               </div>
               {race && (
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 3, padding: "2px 0 4px" }}>
@@ -834,7 +869,7 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                 // On a race day the hero block marks the day; a "Rest" label
                 // would contradict it (e.g. if the weekday is set as rest).
                 !race && (
-                <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, fontSize: 10, color: C.muted }}>
+                <div style={{ flex: 1, display: "flex", flexDirection: mobile ? "row" : "column", alignItems: "center", justifyContent: mobile ? "flex-start" : "center", gap: mobile ? 8 : 3, fontSize: mobile ? 12 : 10, color: C.muted }}>
                   <span>Rest</span>
                   {forcedRest && <span style={{ fontSize: 8.5, color: C.muted2, textTransform: "uppercase", letterSpacing: ".05em" }}>recovery</span>}
                 </div>
@@ -852,16 +887,16 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                     <div
                       key={i}
                       data-plan-card
-                      className={justLanded ? "plan-session-settled" : undefined}
+                      className={[justLanded ? "plan-session-settled" : "", mobile && draggable ? "touch-drag" : ""].filter(Boolean).join(" ") || undefined}
                       onPointerDown={draggable ? (e) => onPointerDown(e, { date: d.date, index: i }) : undefined}
                       onClick={() => {
                         if (consumeDragClick()) return;
                         setDetail({ kind: "plan", session: s, date: d.date, dayName: d.day_name, sessionIndex: i });
                       }}
-                      title={draggable ? "Click for session details, drag to another day" : "Click for session details"}
+                      title={mobile ? undefined : draggable ? "Click for session details, drag to another day" : "Click for session details"}
                       style={{
-                        ...sessionCardStyle(s, !!race),
-                        cursor: draggable ? "grab" : "pointer",
+                        ...sessionCardStyle(s, !!race, mobile),
+                        cursor: draggable && !mobile ? "grab" : "pointer",
                         // The space it left while the copy is carried; hidden
                         // altogether in the slot the copy is flying to.
                         ...(lifted ? { opacity: 0.28, outline: `1px dashed ${C.muted}`, outlineOffset: -1 } : inFlight ? { opacity: 0 } : {}),
@@ -881,9 +916,10 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                             }}
                             title="Ask coach"
                             aria-label="Ask coach"
-                            style={{ cursor: "pointer", background: "none", border: "none", padding: 0, display: "flex", color: race ? C.yellow : C.muted2 }}
+                            // A phone gets a finger-sized target around the same mark.
+                            style={{ cursor: "pointer", background: "none", border: "none", padding: mobile ? 8 : 0, margin: mobile ? -8 : 0, display: "flex", color: race ? C.yellow : C.muted2 }}
                           >
-                            <ChatIcon size={14} stroke={1.8} />
+                            <ChatIcon size={mobile ? 18 : 14} stroke={1.8} />
                           </button>
                         }
                       />
@@ -891,9 +927,11 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                   );
                 })
               )}
-              <div style={{ marginTop: "auto", fontSize: 9, color: C.muted }}>
-                Σ {(dayMin / 60).toFixed(1)} h · {Math.round(dayTss)} TSS{hasActual ? " actual" : ""}
-              </div>
+              {!mobile && (
+                <div style={{ marginTop: "auto", fontSize: 9, color: C.muted }}>
+                  Σ {(dayMin / 60).toFixed(1)} h · {Math.round(dayTss)} TSS{hasActual ? " actual" : ""}
+                </div>
+              )}
             </div>
           );
         })}
@@ -903,7 +941,7 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
           <div
             ref={attachFloat}
             style={{
-              ...sessionCardStyle(carried, false),
+              ...sessionCardStyle(carried, false, mobile),
               position: "fixed",
               left: 0,
               top: 0,
@@ -951,7 +989,7 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
 export function RecoveryTrends({ vm }: { vm: ViewModel }) {
   const r = vm.recovery;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+    <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
       <RecoveryCard
         title="HRV — Last 28 Days"
         qualifier="· overnight avg"
@@ -1051,7 +1089,7 @@ function RecoveryCard({
 // used to be the first of three now lives in the load block at the top.
 export function LoadFocusRow({ vm }: { vm: ViewModel }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
+    <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
       <Card style={{ height: 230 }}>
         <CardHead title={<>Run Pace Trend <span style={{ color: C.muted, fontWeight: 400 }}>· avg /km</span></>} />
         <ChartBox>

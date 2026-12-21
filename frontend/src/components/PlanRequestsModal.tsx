@@ -23,10 +23,12 @@ export function PlanRequestsModal({
   return (
     <div
       onClick={cancel}
+      className="m-scrim-dialog"
       style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 55, padding: 24 }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        className="m-dialog"
         style={{ width: 480, maxWidth: "100%", maxHeight: "90vh", display: "flex", flexDirection: "column", background: C.panel, border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.5)" }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "13px 18px", borderTop: `3px solid ${C.form}`, borderBottom: `1px solid ${C.border}`, background: C.bar }}>

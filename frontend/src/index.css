@@ -284,3 +284,149 @@ body.session-dragging [data-plan-refused="true"] * {
   outline-offset: 2px;
   border-radius: 3px;
 }
+
+/* ── Phone layout (2026-12-21) ─────────────────────────────────────────────
+   Every panel is styled inline, so the phone overrides are classes with
+   !important, applied at 1000px and below (MOBILE_MAX_WIDTH in mobile.ts; keep
+   the two in step). Structural changes (tabs, list days, the top bar) are in
+   the components, through useMobile(). */
+.m-tab {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 1000px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: #0b0c10;
+    overscroll-behavior-y: none;
+  }
+  /* No zoom-on-focus in iOS Safari: it zooms into any field under 16px. */
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+  button,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  /* Modals become full-screen sheets; small dialogs rise from the bottom. */
+  .m-scrim {
+    padding: 0 !important;
+    align-items: stretch !important;
+  }
+  .m-sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100dvh;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .m-scrim-dialog {
+    padding: 0 !important;
+    align-items: flex-end !important;
+  }
+  .m-dialog {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 92dvh !important;
+    border-radius: 14px 14px 0 0 !important;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .m-modal-head {
+    padding: 14px 14px 14px 16px !important;
+  }
+  .m-modal-body {
+    padding: 16px !important;
+  }
+
+  /* Grids that fold on a phone. */
+  .m-1col {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .m-2col {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .m-auto-h {
+    height: auto !important;
+  }
+  .m-col {
+    flex-direction: column !important;
+  }
+  .m-nomin {
+    min-width: 0 !important;
+  }
+  .m-wrap {
+    flex-wrap: wrap !important;
+  }
+  /* A row of chips or cards that scrolls sideways instead of wrapping. */
+  .m-hscroll {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .m-hscroll::-webkit-scrollbar {
+    display: none;
+  }
+  .m-hscroll > * {
+    flex: none !important;
+  }
+}
+
+/* Long-press to lift a plan card on a touch screen: no text selection or
+   callout menu while the finger is held down. */
+.touch-drag {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (max-width: 1000px) {
+  .m-event-primary {
+    border-right: none !important;
+    padding-right: 0 !important;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #1f2227;
+  }
+}
+@media (max-width: 1000px) {
+  .m-fullrow {
+    flex-basis: 100%;
+    margin-top: -6px;
+  }
+}
+@media (max-width: 1000px) {
+  .m-event-grid {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .m-event-list {
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    border-right: none !important;
+    border-bottom: 1px solid #1f2227;
+    scrollbar-width: none;
+  }
+  .m-event-list::-webkit-scrollbar {
+    display: none;
+  }
+  .m-event-list > * {
+    flex: none;
+    max-width: 200px;
+    margin-top: 0 !important;
+  }
+}
+@media (max-width: 1000px) {
+  .m-noscrollbar {
+    scrollbar-width: none;
+  }
+  .m-noscrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}

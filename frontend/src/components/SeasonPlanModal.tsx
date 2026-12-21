@@ -207,8 +207,8 @@ export function SeasonPlanModal({
   ].filter(Boolean) as string[];
 
   return (
-    <div onClick={() => !busy && onClose()} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 55, padding: 24 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: 760, maxWidth: "100%", maxHeight: "92vh", display: "flex", flexDirection: "column", background: C.modalPanel, border: `1px solid ${C.modalBorder}`, borderRadius: 8, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.5)" }}>
+    <div onClick={() => !busy && onClose()} className="m-scrim" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 55, padding: 24 }}>
+      <div onClick={(e) => e.stopPropagation()} className="m-sheet" style={{ width: 760, maxWidth: "100%", maxHeight: "92vh", display: "flex", flexDirection: "column", background: C.modalPanel, border: `1px solid ${C.modalBorder}`, borderRadius: 8, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.5)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "13px 18px", borderTop: `3px solid ${C.form}`, borderBottom: `1px solid ${C.modalBorder}`, background: C.bar }}>
           <span style={{ fontSize: 14, fontWeight: 700, color: C.text }}>New season plan</span>
           <span style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -302,7 +302,7 @@ export function SeasonPlanModal({
               )}
               {fitness && (
                 <Section label="Focus">
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+                  <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
                     {FOCUSES.map((f) => (
                       <button key={f.v} onClick={() => setFocus(f.v)} aria-pressed={focus === f.v} style={{ textAlign: "left", cursor: "pointer", padding: "10px 12px", borderRadius: 6, background: focus === f.v ? C.inner2 : C.modalInner, border: `1px solid ${focus === f.v ? C.form : C.modalControlBorder}`, display: "flex", flexDirection: "column", gap: 4 }}>
                         <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{f.label}</span>

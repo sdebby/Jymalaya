@@ -108,6 +108,7 @@ export function EventRow({
   const [open, setOpen] = useState<string | null | false>(false);
   return (
     <div
+      className="m-col"
       style={{
         display: "flex",
         alignItems: "stretch",
@@ -120,7 +121,8 @@ export function EventRow({
       {open !== false && (
         <EventModal events={events} initialEventId={open} onClose={() => setOpen(false)} onSaved={onChanged} onPlan={onPlan} seasonPlan={seasonPlan} />
       )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 5, flex: "none", minWidth: 280, borderRight: `1px solid ${C.border}`, paddingRight: 18 }}>
+      {/* On a phone the primary event sits above the list, not beside it. */}
+      <div className="m-nomin m-event-primary" style={{ display: "flex", flexDirection: "column", gap: 5, flex: "none", minWidth: 280, borderRight: `1px solid ${C.border}`, paddingRight: 18 }}>
         <span style={{ fontSize: 10, letterSpacing: ".07em", textTransform: "uppercase", color: C.muted }}>Primary Event</span>
         {primary ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 5, opacity: isPastEvent(primary) ? PAST_EVENT_OPACITY : 1 }}>
@@ -157,7 +159,7 @@ export function EventRow({
         <span style={{ fontSize: 10, letterSpacing: ".07em", textTransform: "uppercase", color: C.muted }}>
           All events {events.length > 0 && <span style={{ color: C.muted2 }}>· {events.length}</span>}
         </span>
-        <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4 }}>
+        <div className="m-noscrollbar" style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4, scrollSnapType: "x proximity" }}>
           {events.map((g) => {
             const countdown = countdownLabel(g.race_date);
             const isPrimary = primary != null && g.event_id === primary.event_id;
@@ -174,6 +176,7 @@ export function EventRow({
                   cursor: "pointer",
                   flex: "none",
                   width: 188,
+                  scrollSnapAlign: "start",
                   display: "flex",
                   flexDirection: "column",
                   gap: 5,

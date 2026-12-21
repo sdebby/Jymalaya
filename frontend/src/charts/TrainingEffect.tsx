@@ -170,7 +170,7 @@ export function TrainingEffectSection({
   const benefit = teBenefit(label);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)", alignItems: "center", gap: 12 }}>
+      <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)", alignItems: "center", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Training Effect</span>
           <span style={{ fontSize: 12, color: C.mutedBright }}>Garmin's estimate · 0–5.0</span>

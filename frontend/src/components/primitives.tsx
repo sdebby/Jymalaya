@@ -29,7 +29,7 @@ export function Card({
 
 export function CardHead({ title, right }: { title: ReactNode; right?: ReactNode }) {
   return (
-    <div style={{ padding: "10px 13px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+    <div className="m-wrap" style={{ padding: "10px 13px 0", display: "flex", justifyContent: "space-between", alignItems: "center", columnGap: 10, rowGap: 2 }}>
       <span style={{ fontSize: 12, fontWeight: 500, color: C.textSoft }}>{title}</span>
       {right != null && <span style={{ fontSize: 10, color: C.muted }}>{right}</span>}
     </div>
