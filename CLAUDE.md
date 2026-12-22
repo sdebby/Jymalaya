@@ -918,12 +918,15 @@ Row order lives in `frontend/src/App.tsx`.
   goes off, and switches it back on when a workout is attached (attaching is an explicit
   request to discuss that session). `/summary` still works — it renders the
   cached plan locally and makes no Claude call.
-  Thinking is explicitly disabled on every call — on Sonnet 5, omitting the
+  Thinking is explicitly disabled on every call, except on Sonnet 5.6, which
+  cannot turn it off (400 on `disabled` and `between_tools`): it is sent
+  `adaptive`, and `_max_tokens` adds `THINKING_HEADROOM_TOKENS` (8000) to each
+  call's limit, since thinking counts against it — on Sonnet 5, omitting the
   `thinking` parameter silently enables adaptive thinking and can exhaust
   max_tokens before any JSON is emitted. **Three model settings (2026-12-20):
   the plan on `ANTHROPIC_MODEL`, the workout analysis on
-  `ANTHROPIC_ANALYSIS_MODEL` (falls back to `ANTHROPIC_MODEL`), both Sonnet 5.5
-  at medium effort; the coach chat on Haiku 5.5 (`ANTHROPIC_COACH_MODEL`,
+  `ANTHROPIC_ANALYSIS_MODEL` (falls back to `ANTHROPIC_MODEL`), both Sonnet 5.6
+  at medium effort (Sonnet 5.5 until 2026-12-22); the coach chat on Haiku 5.5 (`ANTHROPIC_COACH_MODEL`,
   default `claude-haiku-5-5`; it was Sonnet 5.5 from 2026-09-30).** The
   athlete's call after `scripts/compare_models.py` ran all three setups on live
   data: Haiku cost about 1/20 per chat turn with answers on par, but its

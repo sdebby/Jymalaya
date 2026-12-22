@@ -9,7 +9,9 @@ The API key comes from ANTHROPIC_API_KEY in .env -- we .strip() it so a stray
 leading space in the file doesn't corrupt auth.
 
 Thinking is explicitly turned OFF on every call (_thinking_off: "disabled", or
-"between_tools" on Sonnet 5.5, which rejects "disabled"). On Sonnet 5 omitting the
+"between_tools" on Sonnet 5.5, which rejects "disabled"), except on Sonnet 5.6,
+where it cannot be turned off: it runs adaptive, with extra max_tokens
+(_max_tokens) so thinking does not eat the answer. On Sonnet 5 omitting the
 `thinking` parameter silently enables adaptive thinking, and max_tokens caps
 thinking + answer combined -- plan generation then spends the whole budget
 thinking and returns no JSON. Explicit {"type": "disabled"} restores the
@@ -74,13 +76,28 @@ THINKING_OFF = {"type": "disabled"}
 # tool calls, which come back as thinking blocks). It takes no other field and
 # is accepted at low/medium/high effort only.
 THINKING_BETWEEN_TOOLS = {"type": "between_tools"}
+# Sonnet 5.6 rejects both with a 400: it always thinks, and effort is the only
+# control. Thinking counts against max_tokens, so its calls get this much more
+# than the configured answer size.
+THINKING_ADAPTIVE = {"type": "adaptive"}
+THINKING_HEADROOM_TOKENS = 8000
 
 
 def _thinking_off(model: str) -> dict:
-    """The `thinking` value that keeps `model` running without up-front thinking."""
+    """The `thinking` value with the least thinking `model` accepts."""
+    if model.startswith("claude-sonnet-5-6"):
+        return THINKING_ADAPTIVE
     if model.startswith("claude-sonnet-5-5"):
         return THINKING_BETWEEN_TOOLS
     return THINKING_OFF
+
+
+def _max_tokens(model: str, answer_tokens: int) -> int:
+    """`answer_tokens`, plus room for thinking on a model that always thinks."""
+    if _thinking_off(model) is THINKING_ADAPTIVE:
+        return answer_tokens + THINKING_HEADROOM_TOKENS
+    return answer_tokens
+
 
 # Effort (ANTHROPIC_EFFORT in .env): how hard the model works per call --
 # lower is terser/faster/cheaper. Unset/invalid -> the parameter is omitted
@@ -572,10 +589,11 @@ def generate_plan(payload: dict) -> dict:
         + _payload_json(payload)
     )
     log.debug(
-        "<<< Claude request (plan generation) model=%s max_tokens=%d thinking=off "
+        "<<< Claude request (plan generation) model=%s max_tokens=%d thinking=%s "
         "effort=%s\n--- system ---\n%s\n--- user ---\n%s",
         MODEL,
-        PLAN_MAX_TOKENS,
+        _max_tokens(MODEL, PLAN_MAX_TOKENS),
+        _thinking_off(MODEL)["type"],
         EFFORT or "(default)",
         system,
         user,
@@ -583,7 +601,7 @@ def generate_plan(payload: dict) -> dict:
     try:
         with client.messages.stream(
             model=MODEL,
-            max_tokens=PLAN_MAX_TOKENS,
+            max_tokens=_max_tokens(MODEL, PLAN_MAX_TOKENS),
             thinking=_thinking_off(MODEL),
             system=system,
             messages=[{"role": "user", "content": user}],
@@ -614,10 +632,11 @@ def generate_analysis(payload: dict) -> dict:
         + _payload_json(payload)
     )
     log.debug(
-        "<<< Claude request (workout analysis) model=%s max_tokens=%d thinking=off "
+        "<<< Claude request (workout analysis) model=%s max_tokens=%d thinking=%s "
         "effort=%s\n--- system ---\n%s\n--- user ---\n%s",
         ANALYSIS_MODEL,
-        ANALYSIS_MAX_TOKENS,
+        _max_tokens(ANALYSIS_MODEL, ANALYSIS_MAX_TOKENS),
+        _thinking_off(ANALYSIS_MODEL)["type"],
         EFFORT or "(default)",
         system,
         user,
@@ -625,7 +644,7 @@ def generate_analysis(payload: dict) -> dict:
     try:
         resp = client.messages.create(
             model=ANALYSIS_MODEL,
-            max_tokens=ANALYSIS_MAX_TOKENS,
+            max_tokens=_max_tokens(ANALYSIS_MODEL, ANALYSIS_MAX_TOKENS),
             thinking=_thinking_off(ANALYSIS_MODEL),
             system=system,
             messages=[{"role": "user", "content": user}],
@@ -657,10 +676,11 @@ def generate_season_instructions(payload: dict) -> dict:
         + _payload_json(payload)
     )
     log.debug(
-        "<<< Claude request (season instructions) model=%s max_tokens=%d thinking=off "
+        "<<< Claude request (season instructions) model=%s max_tokens=%d thinking=%s "
         "effort=%s\n--- system ---\n%s\n--- user ---\n%s",
         MODEL,
-        SEASON_INSTRUCTIONS_MAX_TOKENS,
+        _max_tokens(MODEL, SEASON_INSTRUCTIONS_MAX_TOKENS),
+        _thinking_off(MODEL)["type"],
         EFFORT or "(default)",
         system,
         user,
@@ -668,7 +688,7 @@ def generate_season_instructions(payload: dict) -> dict:
     try:
         resp = client.messages.create(
             model=MODEL,
-            max_tokens=SEASON_INSTRUCTIONS_MAX_TOKENS,
+            max_tokens=_max_tokens(MODEL, SEASON_INSTRUCTIONS_MAX_TOKENS),
             thinking=_thinking_off(MODEL),
             system=system,
             messages=[{"role": "user", "content": user}],
@@ -800,7 +820,7 @@ def coach_reply(
         "<<< Claude request (coach) model=%s max_tokens=%d effort=%s tools=%s "
         "messages=%d\n--- system ---\n%s\n--- messages ---\n%s",
         COACH_MODEL,
-        COACH_MAX_TOKENS,
+        _max_tokens(COACH_MODEL, COACH_MAX_TOKENS),
         EFFORT or "(default)",
         "on" if tools else "off",
         len(conv),
@@ -814,7 +834,7 @@ def coach_reply(
         for round_no in range(MAX_TOOL_ROUNDS):
             resp = client.messages.create(
                 model=COACH_MODEL,
-                max_tokens=COACH_MAX_TOKENS,
+                max_tokens=_max_tokens(COACH_MODEL, COACH_MAX_TOKENS),
                 thinking=_thinking_off(COACH_MODEL),
                 system=system,
                 messages=conv,
@@ -873,7 +893,7 @@ def coach_reply(
         )
         resp = client.messages.create(
             model=COACH_MODEL,
-            max_tokens=COACH_MAX_TOKENS,
+            max_tokens=_max_tokens(COACH_MODEL, COACH_MAX_TOKENS),
             thinking=_thinking_off(COACH_MODEL),
             system=system,
             messages=conv,

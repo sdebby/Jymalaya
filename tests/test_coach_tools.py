@@ -196,6 +196,20 @@ def test_coach_effort_is_capped_at_high_for_between_tools(plan_file, monkeypatch
     assert fc.messages.calls[0]["output_config"] == {"effort": "high"}
 
 
+def test_coach_on_sonnet_5_6_thinks_with_token_headroom(plan_file, monkeypatch):
+    # Sonnet 5.6 returns a 400 for "disabled" and "between_tools" alike, and
+    # takes every effort level.
+    monkeypatch.setattr(claude, "COACH_MODEL", "claude-sonnet-5-6")
+    monkeypatch.setattr(claude, "EFFORT", "max")
+    monkeypatch.setattr(claude, "EFFORT_KWARGS", {"output_config": {"effort": "max"}})
+    fc = _fake(monkeypatch, [_resp("end_turn", [_text_block("ok")])])
+    claude.coach_reply("hi", [], "ctx")
+    call = fc.messages.calls[0]
+    assert call["thinking"] == {"type": "adaptive"}
+    assert call["max_tokens"] == claude.COACH_MAX_TOKENS + claude.THINKING_HEADROOM_TOKENS
+    assert call["output_config"] == {"effort": "max"}
+
+
 def test_coach_on_an_older_model_still_disables_thinking(plan_file, monkeypatch):
     monkeypatch.setattr(claude, "COACH_MODEL", "claude-sonnet-4-6")
     fc = _fake(monkeypatch, [_resp("end_turn", [_text_block("ok")])])
