@@ -1,6 +1,6 @@
 // Thin REST client. All calls go through the Vite proxy at /api -> :8080.
 
-import type { AthleteProfile, AthleteProfileIn, DeviceSendResult, RaceEvent, RaceEventIn, LoadRow, Plan, PlanRequest, RecoveryRow, SeasonChoice, SeasonPlan, SeasonPlanIn, SeasonSettingsIn, SeasonSplit, SeasonSplitAction, SeasonWeekAction, SyncStatus, Vo2maxRow, Weather, WeeklySchedule, WorkoutAnalysis, WorkoutPrescription, WorkoutRow, WorkoutStreams } from "./types";
+import type { AthleteProfile, AthleteProfileIn, CoachWorkout, DeviceSendResult, RaceEvent, RaceEventIn, LoadRow, Plan, PlanRequest, RecoveryRow, SeasonChoice, SeasonPlan, SeasonPlanIn, SeasonSettingsIn, SeasonSplit, SeasonSplitAction, SeasonWeekAction, SyncStatus, Vo2maxRow, Weather, WeeklySchedule, WorkoutAnalysis, WorkoutPrescription, WorkoutRow, WorkoutStreams } from "./types";
 
 const BASE = "/api";
 
@@ -253,6 +253,11 @@ export const api = {
   moveSession: (fromDate: string, sessionIndex: number, toDate: string) =>
     sendJSON<Plan>("POST", `/recommend/move-session`, { from_date: fromDate, session_index: sessionIndex, to_date: toDate }),
 
+  // Save a workout the coach showed in the chat, exactly as shown (no Claude
+  // call). Rejects with the backend's reason, e.g. the plan changed since.
+  saveCoachWorkout: (w: CoachWorkout) =>
+    sendJSON<{ date: string; session_index: number }>("POST", `/recommend/session`, w),
+
   // Ask the AI coach to regenerate the 7-day plan from current data, without
   // a Garmin sync. Returns the fresh plan.
   regeneratePlan: (keepRequests?: boolean) =>
@@ -321,12 +326,14 @@ export const api = {
     // Completed workouts attached in the conversation: the backend adds each
     // one's full recorded data to the coach's context.
     workoutIds: string[] = [],
-  ): Promise<{ reply: string; plan_updated: boolean; settings_updated?: boolean; suggestions?: string[]; error?: boolean } | null> => {
+    // Workouts shown in the chat and not saved, so "yes, save it" works.
+    proposed: CoachWorkout[] = [],
+  ): Promise<{ reply: string; workouts?: CoachWorkout[]; plan_updated: boolean; settings_updated?: boolean; suggestions?: string[]; error?: boolean } | null> => {
     try {
       const res = await fetch(BASE + `/coach`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, history, include_context: includeContext, workout_ids: workoutIds }),
+        body: JSON.stringify({ message, history, include_context: includeContext, workout_ids: workoutIds, proposed_workouts: proposed }),
         signal,
       });
       if (!res.ok) {
@@ -345,6 +352,7 @@ export const api = {
       if (!data.reply) return null;
       return {
         reply: data.reply,
+        workouts: Array.isArray(data.workouts) ? data.workouts : [],
         plan_updated: !!data.plan_updated,
         settings_updated: !!data.settings_updated,
         // The follow-up questions for the chat chips; none from an older backend.

@@ -12,9 +12,11 @@ import {
   saveIncludeContext,
   type ChatMsg,
 } from "../chatStore";
-import { GENERAL_SUGGESTIONS, syncSuggestions } from "../derive";
+import { GENERAL_SUGGESTIONS, localISO, syncSuggestions } from "../derive";
 import { km, monthDay } from "../format";
-import type { CoachAttachment, Plan, PlanAttachment, SeasonWeekAttachment, WorkoutRow } from "../types";
+import { COACH_WORKOUT_STATE_TEXT, CoachWorkoutCard, type CoachWorkoutState } from "./CoachWorkoutCard";
+import { SessionModal } from "./SessionModal";
+import type { AthleteProfile, CoachAttachment, CoachWorkout, Plan, PlanAttachment, SeasonWeekAttachment, WorkoutRow } from "../types";
 
 // Only the most recent turns go to Claude; the panel still shows the full 7 days.
 const HISTORY_SENT_TO_API = 20;
@@ -100,6 +102,40 @@ function attachedWorkoutIds(history: ChatMsg[], current?: string): string[] {
     (id): id is string => typeof id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(id),
   );
   return [...new Set(ids)].slice(0, MAX_ATTACHED_WORKOUTS);
+}
+
+// Where the workout `i` of message `at` stands. A proposal gives way to a later
+// one for the same day and sport, or to its own message's one once that is
+// saved, so the same workout cannot be saved twice.
+function coachWorkoutState(messages: ChatMsg[], at: number, i: number): CoachWorkoutState {
+  const w = messages[at].workouts![i];
+  if (w.saved) return "saved";
+  const same = (x: CoachWorkout) => x.date === w.date && x.session.discipline === w.session.discipline;
+  if (messages[at].workouts!.some((x, k) => k !== i && x.saved && same(x))) return "replaced";
+  if (messages.slice(at + 1).some((m) => m.workouts?.some(same))) return "replaced";
+  if (!w.date) return "no_day";
+  return w.date < localISO(new Date()) ? "passed" : "open";
+}
+
+// The proposals still on the table in the turns sent to Claude, newest first:
+// the history carries only text, so these go along for "yes, save it".
+const MAX_PROPOSED_WORKOUTS = 3;
+function openProposals(messages: ChatMsg[]): CoachWorkout[] {
+  const from = Math.max(0, messages.length - HISTORY_SENT_TO_API);
+  return messages
+    .flatMap((m, at) =>
+      at < from ? [] : (m.workouts ?? []).filter((_, i) => ["open", "no_day"].includes(coachWorkoutState(messages, at, i))),
+    )
+    .reverse()
+    .slice(0, MAX_PROPOSED_WORKOUTS);
+}
+
+// A saved workout's place in the current plan, for Send to device: undefined
+// once the session there is another one (moved, edited or re-planned since).
+function indexInPlan(plan: Plan | null, w: CoachWorkout): number | undefined {
+  if (!w.saved || w.session_index == null) return undefined;
+  const s = plan?.days?.find((d) => d.date === w.date)?.sessions?.[w.session_index];
+  return s && JSON.stringify(s) === JSON.stringify(w.session) ? w.session_index : undefined;
 }
 
 // Markdown rendering of the cached plan for /summary — same numbers as the
@@ -258,6 +294,63 @@ export function CoachChat({
   // only a coach turn can have changed the plan behind our back.
   const pending = useRef<{ ctrl: AbortController; kind: "coach" | "summary" } | null>(null);
 
+  // The workout modal: opens by itself when a reply brings a workout, and from
+  // its card. Message timestamp + position, so it survives new messages.
+  const [openWorkout, setOpenWorkout] = useState<{ ts: number; i: number } | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<{ key: string; text: string } | null>(null);
+  // Checked before the state lands: two clicks in one tick must not add twice.
+  const saveBusy = useRef(false);
+
+  // The cards' graphs turn zones into watts and pace from the profile.
+  const hasWorkouts = messages.some((m) => m.workouts?.length);
+  const [profile, setProfile] = useState<AthleteProfile | null>(null);
+  useEffect(() => {
+    if (!hasWorkouts) return;
+    let live = true;
+    api
+      .athlete()
+      .then((p) => live && setProfile(p))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [hasWorkouts]);
+
+  // Save a shown workout exactly as shown. Rejects on failure (the modal shows
+  // the reason itself; the card's button goes through saveFromCard).
+  async function saveWorkout(ts: number, i: number, w: CoachWorkout) {
+    if (saveBusy.current) return;
+    saveBusy.current = true;
+    setSaving(`${ts}-${i}`);
+    setSaveError(null);
+    try {
+      const at = await api.saveCoachWorkout(w);
+      setMessages((all) =>
+        all.map((m) =>
+          m.ts === ts && m.workouts
+            ? {
+                ...m,
+                workouts: m.workouts.map((x, k) => (k === i ? { ...x, saved: true, session_index: at.session_index } : x)),
+                // A "Save this to my plan" chip would now add it a second time.
+                suggestions: m.suggestions?.filter((q) => !/\bsave\b/i.test(q)),
+              }
+            : m,
+        ),
+      );
+      onPlanUpdated();
+    } finally {
+      saveBusy.current = false;
+      setSaving(null);
+    }
+  }
+
+  function saveFromCard(ts: number, i: number, w: CoachWorkout) {
+    saveWorkout(ts, i, w).catch((e) =>
+      setSaveError({ key: `${ts}-${i}`, text: e instanceof Error ? e.message : String(e) }),
+    );
+  }
+
   // Command hint: shown while the input is a "/" prefix that hasn't been completed yet.
   const cmdHints = input.startsWith("/")
     ? COMMANDS.filter((c) => c.cmd.startsWith(input.trim()) && input.trim() !== c.cmd)
@@ -276,7 +369,8 @@ export function CoachChat({
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, loading]);
+    // Not on every message change: saving a card further up must not scroll away from it.
+  }, [messages.length, loading]);
 
   useEffect(() => {
     saveChat(messages);
@@ -410,19 +504,21 @@ export function CoachChat({
     const ctrl = beginRequest("coach");
     let res: Awaited<ReturnType<typeof api.coach>>;
     try {
-      res = await api.coach(t, history, includeContext, ctrl.signal, workoutIds);
+      res = await api.coach(t, history, includeContext, ctrl.signal, workoutIds, includeContext ? openProposals(messages) : []);
     } catch (e) {
       if (isAbortError(e)) return; // stopped by the user; stop() handled the UI
       res = null;
     } finally {
       endRequest(ctrl);
     }
+    const ts = Date.now();
     setMessages((m) => [
       ...m,
       {
         role: "coach",
         text: res?.reply ?? FAILED_TEXT,
-        ts: Date.now(),
+        ts,
+        workouts: res?.workouts?.length ? res.workouts : undefined,
         planUpdated: res?.plan_updated || undefined,
         settingsUpdated: res?.settings_updated || undefined,
         suggestions: res?.suggestions?.length ? res.suggestions : undefined,
@@ -430,6 +526,7 @@ export function CoachChat({
       },
     ]);
     setLoading(false);
+    if (res?.workouts?.length) setOpenWorkout({ ts, i: 0 });
     // The coach edited the stored plan, or saved new thresholds (which rewrote
     // the last 7 days' TSS and the load series): refetch the dashboard.
     if (res?.plan_updated || res?.settings_updated) onPlanUpdated();
@@ -516,7 +613,12 @@ export function CoachChat({
     </div>
   );
 
+  const openAt = openWorkout ? messages.findIndex((m) => m.ts === openWorkout.ts && m.workouts?.[openWorkout.i]) : -1;
+  const opened = openWorkout && openAt >= 0 ? messages[openAt].workouts![openWorkout.i] : null;
+  const openedState = opened ? coachWorkoutState(messages, openAt, openWorkout!.i) : null;
+
   return (
+    <>
     <div
       data-chat-drop
       className="chat-drop-zone"
@@ -570,6 +672,19 @@ export function CoachChat({
                 m.text
               )}
             </div>
+            {m.workouts?.map((w, k) => (
+              <CoachWorkoutCard
+                key={k}
+                workout={w}
+                state={coachWorkoutState(messages, i, k)}
+                profile={profile}
+                saving={saving === `${m.ts}-${k}`}
+                error={saveError?.key === `${m.ts}-${k}` ? saveError.text : null}
+                onOpen={() => setOpenWorkout({ ts: m.ts, i: k })}
+                onSave={() => saveFromCard(m.ts, k, w)}
+                fill={fill}
+              />
+            ))}
             {m.planUpdated && (
               <span style={{ fontSize: 9.5, color: C.fit, paddingLeft: 4 }}>plan updated</span>
             )}
@@ -709,5 +824,17 @@ export function CoachChat({
         )}
       </div>
     </div>
+    {opened && openedState && (
+      <SessionModal
+        session={opened.session}
+        date={opened.date}
+        dayName={opened.day_name ?? ""}
+        sessionIndex={indexInPlan(plan, opened)}
+        status={COACH_WORKOUT_STATE_TEXT[openedState]}
+        onSave={openedState === "open" ? () => saveWorkout(openWorkout!.ts, openWorkout!.i, opened) : undefined}
+        onClose={() => setOpenWorkout(null)}
+      />
+    )}
+    </>
   );
 }

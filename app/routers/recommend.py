@@ -8,8 +8,8 @@ from datetime import date
 from fastapi import APIRouter, HTTPException
 
 from app.ai.claude import ClaudeError
-from app.models import SessionMoveIn
-from app.plan_editor import PlanEditError, find_session, move_session
+from app.models import ProposedWorkout, SessionMoveIn
+from app.plan_editor import PlanEditError, find_session, move_session, save_proposed
 from app.plan_requests import active_requests
 from app.recommend_service import latest_recommendation, run_recommendation
 from app.schedule_store import WEEKDAY_NAMES, get_schedule
@@ -55,6 +55,30 @@ def get_requests():
     whether to keep them when this list is not empty.
     """
     return {"requests": active_requests()}
+
+
+@router.post("/recommend/session")
+def save_proposed_session(body: ProposedWorkout):
+    """
+    Save a workout the coach showed in the chat (its Save to plan button),
+    exactly as shown and with no Claude call. Saved as a requested day, like a
+    coach edit. Returns where it went: {date, session_index, ...}.
+    """
+    if body.date is None:
+        raise HTTPException(status_code=422, detail="This workout is not for a day of the plan.")
+    if body.date < date.today().isoformat():
+        raise HTTPException(status_code=409, detail="This day has passed.")
+    name = body.session.title or body.session.discipline
+    try:
+        return save_proposed(
+            body.date,
+            body.session.model_dump(exclude_none=True),
+            body.session_index,
+            body.replaces,
+            note=body.request or f"Saved {name} from the coach chat",
+        )
+    except PlanEditError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
 
 
 @router.post("/recommend/move-session")

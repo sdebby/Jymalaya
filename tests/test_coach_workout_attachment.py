@@ -150,7 +150,7 @@ def test_context_skips_unknown_and_failing_workouts(monkeypatch):
 def _post(monkeypatch, body):
     seen = {}
 
-    def fake_reply(message, history, context, *, tools=True):
+    def fake_reply(message, history, context, *, tools=True, shown=None):
         seen["context"] = context
         return "Fine.", False, False
 

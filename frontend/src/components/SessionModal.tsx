@@ -14,15 +14,22 @@ export function SessionModal({
   date,
   dayName,
   sessionIndex,
+  status,
+  onSave,
   onClose,
   onAskCoach,
 }: {
   session: PlanSession;
-  date: string;
+  // null for a workout the coach made for no plan day.
+  date: string | null;
   dayName: string;
   // Position within its plan day -- the address POST /device/send takes. Set,
   // it shows the Send to device button.
   sessionIndex?: number;
+  // A workout the coach showed in the chat: where it stands, next to the date,
+  // and, while it is not saved, the Save to plan button. Rejects on failure.
+  status?: string;
+  onSave?: () => Promise<void>;
   onClose: () => void;
   onAskCoach?: () => void;
 }) {
@@ -35,10 +42,10 @@ export function SessionModal({
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const dayPassed = date < localISO(new Date());
+  const dayPassed = date != null && date < localISO(new Date());
 
   async function sendToDevice() {
-    if (sessionIndex == null) return;
+    if (sessionIndex == null || date == null) return;
     setSending(true);
     setSendError(null);
     try {
@@ -48,6 +55,22 @@ export function SessionModal({
       setSendError(e instanceof Error ? e.message : String(e));
     } finally {
       setSending(false);
+    }
+  }
+
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  async function save() {
+    if (!onSave || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onSave();
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -65,8 +88,8 @@ export function SessionModal({
     };
   }, []);
 
-  // View-only modal: Esc closes, no confirm action.
-  useModalKeys(onClose);
+  // Esc closes; Ctrl+Enter saves a workout that can be saved.
+  useModalKeys(onClose, onSave ? save : undefined);
 
   const tags = [
     <Tag key="discipline" label="Discipline" value={cap(session.discipline)} color={accent} />,
@@ -121,17 +144,17 @@ export function SessionModal({
   if (zones.length === 0 && !session.structure?.length && !session.notes) {
     sections.push(<BodyText key="empty">No further detail for this session.</BodyText>);
   }
-  if (sendError) {
+  if (sendError || saveError) {
     sections.push(
       <div
         key="send-error"
         style={{ background: "#2a1416", border: `1px solid ${C.red}`, borderRadius: 8, padding: "10px 12px", fontSize: 12.5, color: C.text }}
       >
-        Send failed: {sendError}
+        {saveError ? `Save failed: ${saveError}` : `Send failed: ${sendError}`}
       </div>,
     );
   }
-  const canSend = sessionIndex != null;
+  const canSend = sessionIndex != null && date != null;
   const sendDisabled = sending || sent || dayPassed;
 
   return (
@@ -142,7 +165,7 @@ export function SessionModal({
           title={session.title || `${cap(session.discipline)} session`}
           subtitle={
             <>
-              {dayName} · {monthDay(date)}
+              {[dayName, date && monthDay(date), status].filter(Boolean).join(" · ")}
             </>
           }
           onClose={onClose}
@@ -150,8 +173,19 @@ export function SessionModal({
 
         <ModalBody gap={24}>{withDividers(sections)}</ModalBody>
 
-        {(canSend || onAskCoach) && (
+        {(canSend || onAskCoach || onSave) && (
           <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 12, padding: "16px 26px", borderTop: `1px solid ${C.modalBorder}`, background: C.bar, flex: "none" }}>
+            {onSave && (
+              <button
+                onClick={save}
+                disabled={saving}
+                title="Put this workout in your 7-day plan"
+                style={{ cursor: saving ? "default" : "pointer", display: "flex", alignItems: "center", gap: 8, background: C.form, opacity: saving ? 0.7 : 1, border: "none", borderRadius: 8, padding: "11px 20px", fontSize: 14, fontWeight: 600, color: "#fff" }}
+              >
+                {saving && <Spinner />}
+                {saving ? "Saving…" : "Save to plan"}
+              </button>
+            )}
             {canSend && (
               <button
                 onClick={sendDisabled ? undefined : sendToDevice}

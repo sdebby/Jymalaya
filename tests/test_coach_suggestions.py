@@ -48,7 +48,7 @@ def test_the_last_marker_wins():
 def test_route_sends_the_rule_and_returns_the_suggestions(monkeypatch, include_context):
     seen = {}
 
-    def fake_reply(message, history, context, *, tools=True):
+    def fake_reply(message, history, context, *, tools=True, shown=None):
         seen.update(context=context, tools=tools)
         return f'Do the long run.\n{MARK}\n["How far?", "What pace?", "Which day?"]', False, False
 

@@ -134,6 +134,20 @@ export interface PlanSession {
   notes?: string;
 }
 
+// A workout the coach drew in the chat (POST /coach `workouts`): proposed with
+// show_workout, or saved to the plan by one of its tools.
+export interface CoachWorkout {
+  date: string | null; // plan day, YYYY-MM-DD; null for a workout for no plan day
+  day_name: string | null;
+  // Where it sits in its day; on an unsaved one the session it would replace,
+  // null when it would be added.
+  session_index: number | null;
+  session: PlanSession;
+  saved: boolean;
+  replaces?: Pick<PlanSession, "discipline" | "title" | "duration_min">;
+  request?: string; // what the athlete asked for, kept as the day's note
+}
+
 export interface PlanDay {
   date: string;
   day_name: string;

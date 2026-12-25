@@ -321,7 +321,7 @@ def _capture(monkeypatch):
 
     seen = {}
 
-    def fake_reply(message, history, context, *, tools=True):
+    def fake_reply(message, history, context, *, tools=True, shown=None):
         seen.update(message=message, context=context, tools=tools)
         return "ok", False, False
 

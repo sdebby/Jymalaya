@@ -201,6 +201,11 @@ same dashboard becomes a tabbed single-column app (Today / Load / Trends /
 Coach) with touch-sized controls, full-screen modal sheets and a long press to
 move a planned session. See the decisions bullet below.
 
+Also built (2026-12-25): **workouts drawn in the coach chat** -- a workout the
+coach proposes, creates or changes opens as the graphical workout modal and stays
+in the chat as a card with a Save to plan button, instead of being written out in
+text. See the decisions bullet below.
+
 ## Authoritative spec
 
 `assets/PRD.md` (Jymalaya AI Coach v1.1) — full architecture, data model, TSS/CTL/ATL/TSB
@@ -1371,6 +1376,32 @@ Row order lives in `frontend/src/App.tsx`.
   carried, the workout's colour when the cursor is over the chat, like a day
   tile taking a plan card. The page scrolls near the viewport edges while a
   workout is carried (`autoScroll`), since the chat is two panels down.
+- **Workouts drawn in the coach chat (2026-12-25, the athlete's ask)**: the
+  `show_workout` coach tool plus `CoachWorkoutCard` in the chat. Things easy to
+  re-break:
+  (1) **`show_workout` saves nothing** and never sets `plan_updated`
+  (`preview_session` in `app/plan_editor.py`). It refuses a structure more than
+  1 min off `duration_min`, since the graph shows the sum beside the stated
+  length; the edit tools do not check that. The prompt (`tools_rules`) says never
+  to write a workout's steps in the reply.
+  (2) `POST /coach` returns `workouts`: what the turn proposed, and also what it
+  saved with update / add (`_track_shown` in `app/ai/claude.py`, which follows a
+  later move or removal in the same turn). `coach_reply` still returns three
+  values; the list is its `shown` argument.
+  (3) **Save to plan makes no Claude call**: `POST /recommend/session` saves the
+  session exactly as shown, as a requested day. A replacement is refused (409)
+  unless the session at that index is still the one it was shown against
+  (`replaces`), because a drag or re-plan shifts indices.
+  (4) **"Yes, save it" in the chat** works because the unsaved proposals go back
+  as `proposed_workouts` (at most 3) into the system context: the history is
+  text only. Not sent with "Include context" off, where there are no tools and
+  so no cards.
+  (5) A proposal gives way to a later one for the same day and sport
+  (`coachWorkoutState` in `CoachChat.tsx`), so one workout cannot be saved
+  twice; for the same reason the button drops the "save" suggestion chips. The
+  modal is `SessionModal`, and it offers Send to device only while the saved
+  session is still at its place in the current plan.
+  `tests/test_coach_show_workout.py` pins the backend half.
 - **Workout stream graphs (2026-11-06)**: `WorkoutModal` fetches
   `GET /api/workouts/{id}/streams` (`workout_streams` in
   `app/analysis_service.py`: the stored FIT samples through `bucket_stream`, the

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import json
+from datetime import date as date_type
 from datetime import datetime, timezone
 
 from app import plan_requests, prescribed
@@ -128,6 +129,73 @@ def _validated(session: dict) -> dict:
     if "structure" in out:
         out["structure"] = order_segments(out["structure"])
     return out
+
+
+def _identity(session: dict) -> dict:
+    """What a session is recognised by when it is checked again later."""
+    return {k: session.get(k) for k in ("discipline", "title", "duration_min")}
+
+
+# How far a proposed workout's steps may be from its stated length, in minutes.
+STRUCTURE_TOLERANCE_MIN = 1
+
+
+def preview_session(
+    date: str | None, session: dict, session_index: int | None = None
+) -> dict:
+    """
+    A workout the coach shows in the chat without saving it (show_workout).
+
+    Same validation as an edit, plus its steps must add up to its length: the
+    athlete sees both side by side. `session_index` names the session it would
+    replace; `replaces` keeps what that session was, for save_proposed. With no
+    date it is a workout for no plan day, and cannot be saved.
+    """
+    shown = _validated(session)
+    minutes = [seg.get("duration_min") for seg in shown.get("structure") or []]
+    if minutes and all(minutes):
+        total = sum(minutes)
+        if abs(total - shown["duration_min"]) > STRUCTURE_TOLERANCE_MIN:
+            raise PlanEditError(
+                f"The structure adds up to {total:g} min but duration_min is "
+                f"{shown['duration_min']:g}. Fix the segments and call again."
+            )
+    out = {"date": None, "day_name": None, "session_index": None, "session": shown, "saved": False}
+    if not date:
+        return out
+    day = _find_day(_load_plan(), date)
+    if date < date_type.today().isoformat():
+        raise PlanEditError(f"{date} has passed.")
+    out.update(date=date, day_name=date_type.fromisoformat(date).strftime("%A"))
+    if session_index is not None:
+        out["replaces"] = _identity(_get_session(day, session_index))
+        out["session_index"] = session_index
+    return out
+
+
+def save_proposed(
+    date: str,
+    session: dict,
+    session_index: int | None = None,
+    replaces: dict | None = None,
+    *,
+    note: str | None = None,
+) -> dict:
+    """
+    Save a workout the coach showed (the Save to plan button), exactly as shown.
+
+    The plan can have changed since (a drag, a re-plan), and the index would
+    then name another session, so a replacement is refused unless the session
+    there is still the one it was shown against.
+    """
+    if session_index is None:
+        return add_session(date, session, note=note)
+    current = _identity(_get_session(_find_day(_load_plan(), date), session_index))
+    if replaces is None or current != _identity(replaces):
+        raise PlanEditError(
+            "The plan has changed since the coach showed this workout. Ask for it again."
+        )
+    return update_session(date, session_index, session, note=note)
 
 
 def _result(day: dict, **extra) -> dict:

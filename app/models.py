@@ -142,6 +142,53 @@ class CoachMessage(BaseModel):
     text: str
 
 
+class StructureSegment(BaseModel):
+    """One segment of a planned session's structure (warmup/main/cooldown...)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    segment: Optional[str] = None
+    duration_min: Optional[float] = None
+    zone: Optional[str] = None
+    target_power_w: Optional[str] = Field(default=None, description='Range like "112-149"')
+    notes: Optional[str] = None
+
+
+class PlanSessionEdit(BaseModel):
+    """A planned session as supplied by a coach plan-editing tool call.
+
+    Validates structure only — coaching guardrails (80/20 etc.) stay in the
+    system prompt so the athlete can consciously override them.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    discipline: Discipline
+    title: Optional[str] = None
+    type: Optional[str] = None
+    duration_min: float = Field(gt=0)
+    estimated_tss: float = Field(ge=0)
+    zones_target: Optional[dict] = None
+    structure: Optional[list[StructureSegment]] = None
+    notes: Optional[str] = None
+
+
+class ProposedWorkout(BaseModel):
+    """
+    A workout the coach showed in the chat (show_workout), not saved yet. The
+    Save to plan button posts it to /recommend/session; the chat sends the open
+    ones back with each message, so "yes, save it" has the exact session.
+    """
+
+    date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    session_index: Optional[int] = Field(default=None, ge=0)
+    session: PlanSessionEdit
+    # The session at session_index when the workout was shown.
+    replaces: Optional[dict] = None
+    # What the athlete asked for, saved as the day's note.
+    request: Optional[str] = Field(default=None, max_length=500)
+
+
 class CoachRequest(BaseModel):
     message: str
     history: list[CoachMessage] = Field(default_factory=list)
@@ -155,6 +202,9 @@ class CoachRequest(BaseModel):
     workout_ids: list[Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]+$", max_length=64)]] = Field(
         default_factory=list, max_length=3
     )
+    # Workouts shown in the chat that are neither saved nor replaced by a later
+    # one, newest first.
+    proposed_workouts: list[ProposedWorkout] = Field(default_factory=list, max_length=3)
 
 
 class CoachInstructions(BaseModel):
@@ -225,37 +275,6 @@ class WeeklySchedule(WeeklyScheduleIn):
     """The full schedule as served: the days plus the derived constraints."""
 
     constraints: ScheduleConstraints
-
-
-class StructureSegment(BaseModel):
-    """One segment of a planned session's structure (warmup/main/cooldown...)."""
-
-    model_config = ConfigDict(extra="allow")
-
-    segment: Optional[str] = None
-    duration_min: Optional[float] = None
-    zone: Optional[str] = None
-    target_power_w: Optional[str] = Field(default=None, description='Range like "112-149"')
-    notes: Optional[str] = None
-
-
-class PlanSessionEdit(BaseModel):
-    """A planned session as supplied by a coach plan-editing tool call.
-
-    Validates structure only — coaching guardrails (80/20 etc.) stay in the
-    system prompt so the athlete can consciously override them.
-    """
-
-    model_config = ConfigDict(extra="allow")
-
-    discipline: Discipline
-    title: Optional[str] = None
-    type: Optional[str] = None
-    duration_min: float = Field(gt=0)
-    estimated_tss: float = Field(ge=0)
-    zones_target: Optional[dict] = None
-    structure: Optional[list[StructureSegment]] = None
-    notes: Optional[str] = None
 
 
 class DeviceSendIn(BaseModel):

@@ -26,6 +26,7 @@ import json
 import logging
 import os
 import re
+from datetime import date
 
 import anthropic
 import pydantic
@@ -270,7 +271,43 @@ def split_suggestions(text: str) -> tuple[str, list[str]]:
 SETTINGS_APPROVAL_MARKER = "**Approve settings change?**"
 SETTINGS_TOOL = "update_athlete_settings"
 
+# Draws a workout in the chat without saving it. Any other tool edits something.
+SHOW_TOOL = "show_workout"
+SHOWN_RESULT = (
+    "Shown to the athlete as a workout card with a Save to plan button. NOT saved. "
+    "Do not write its steps out in your reply: say in one or two sentences what it "
+    "is for, and leave saving to them."
+)
+
 COACH_TOOLS = [
+    {
+        "name": SHOW_TOOL,
+        "description": (
+            "Show the athlete one workout as a graphical card with its step "
+            "graph, WITHOUT saving it. Use it whenever you propose, create or "
+            "describe a specific workout, instead of writing the workout out in "
+            "text. The card has its own Save to plan button. Supply the complete "
+            "session with its structure; the segment durations must add up to "
+            "duration_min, and every rep of an interval set is its own segment. "
+            "Give date for a day of the plan, and session_index as well when it "
+            "would replace the session there; leave both out for a workout that "
+            "is not for a plan day. " + _ADDRESSING
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "date": {"type": "string", "description": "Plan day date, YYYY-MM-DD"},
+                "session_index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "The planned session it replaces; omit to add a new one",
+                },
+                "session": _SESSION_SCHEMA,
+                "athlete_request": _ATHLETE_REQUEST,
+            },
+            "required": ["session", "athlete_request"],
+        },
+    },
     {
         "name": "update_plan_session",
         "description": (
@@ -747,6 +784,12 @@ def _run_coach_tool(
             result = plan_editor.add_session(
                 tool_input["date"], tool_input["session"], note=note
             )
+        elif name == SHOW_TOOL:
+            result = plan_editor.preview_session(
+                tool_input.get("date"), tool_input["session"], tool_input.get("session_index")
+            )
+            if note:
+                result["request"] = note[:500]
         elif name == SETTINGS_TOOL:
             if not settings_approved:
                 return (
@@ -780,8 +823,80 @@ def _run_coach_tool(
     return json.dumps(result), False
 
 
+def _track_shown(shown: list[dict], name: str, tool_input: dict, result: dict) -> None:
+    """
+    Keep `shown`, the workouts this turn draws in the chat, in step with one
+    successful tool call: a proposal or a saved session is added, and a session
+    already on the list follows a later move or removal of it.
+    """
+    if name == SHOW_TOOL:
+        shown.append(result)
+        return
+    if name in ("update_plan_session", "add_plan_session"):
+        day, index = result["date"], result["session_index"]
+        session = plan_editor.find_session(day, index)
+        # It takes the place of its own proposal, or of an earlier edit of it.
+        shown[:] = [
+            w
+            for w in shown
+            if w["date"] != day
+            or (
+                w["session_index"] != index
+                if w["saved"]
+                else w["session"].get("discipline") != session.get("discipline")
+            )
+        ]
+        shown.append(
+            {
+                "date": day,
+                "day_name": date.fromisoformat(day).strftime("%A"),
+                "session_index": index,
+                "session": session,
+                "saved": True,
+            }
+        )
+        return
+    if name not in ("move_plan_session", "remove_plan_session"):
+        return
+    day = tool_input.get("from_date") or tool_input.get("date")
+    index = tool_input["session_index"]
+    for w in [w for w in shown if w["saved"] and w["date"] == day]:
+        if w["session_index"] > index:
+            w["session_index"] -= 1
+        elif w["session_index"] == index:
+            if name == "remove_plan_session":
+                shown.remove(w)
+            else:
+                w["date"] = result["date"]
+                w["day_name"] = date.fromisoformat(result["date"]).strftime("%A")
+                w["session_index"] = result["session_index"]
+
+
+def proposed_workouts_context(proposed: list[dict]) -> str:
+    """
+    The workouts shown in the chat and not saved, for the coach's context. The
+    history carries only text, so without this "yes, save it" would have the
+    model write the session again from memory.
+    """
+    if not proposed:
+        return ""
+    return (
+        "Workouts you showed the athlete in this chat with show_workout, newest "
+        "first, NOT saved to the plan. When they ask to save one, call "
+        "update_plan_session (it has a session_index) or add_plan_session with "
+        "exactly this session. When they ask for a change to one, call "
+        "show_workout again with the changed session:\n"
+        + json.dumps(proposed, separators=(",", ":"))
+    )
+
+
 def coach_reply(
-    message: str, history: list[dict], context: str, *, tools: bool = True
+    message: str,
+    history: list[dict],
+    context: str,
+    *,
+    tools: bool = True,
+    shown: list[dict] | None = None,
 ) -> tuple[str, bool, bool]:
     """
     Answer one coach-chat turn. `history` items are {role: user|coach, text}.
@@ -792,6 +907,9 @@ def coach_reply(
     if a plan tool call changed the stored plan, settings_updated if
     update_athlete_settings saved a change (allowed only when the coach's
     previous reply asked for approval, see _approval_asked).
+
+    `shown`, when given, is filled with the workouts the chat draws for this
+    turn: the ones the coach proposed and the ones it saved (_track_shown).
 
     `tools=False` answers in one round with no tools at all — the "Include
     context" toggle is off, so the model cannot see the plan and must not be
@@ -863,8 +981,13 @@ def coach_reply(
                         settings_updated = settings_updated or bool(
                             json.loads(text).get("changed")
                         )
-                    else:
+                    elif block.name != SHOW_TOOL:
                         plan_updated = True
+                    if shown is not None:
+                        _track_shown(shown, block.name, block.input or {}, json.loads(text))
+                    if block.name == SHOW_TOOL:
+                        # The model has the session already; it needs the outcome.
+                        text = SHOWN_RESULT
                 log.debug(
                     "=== coach tool %s -> %s%s",
                     block.name,

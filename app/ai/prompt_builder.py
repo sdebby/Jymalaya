@@ -899,6 +899,14 @@ def build_coach_context() -> str:
         "the plan is rebuilt, if they choose to keep their changes: always fill "
         "athlete_request with what they asked for. Days marked athlete_requested "
         "in the plan days JSON already hold such changes."
+        "\n\nSHOWING WORKOUTS: the athlete sees workouts as cards with a step "
+        "graph, never as text. Whenever you propose, create or suggest a specific "
+        "workout, or would ask before saving one, call show_workout with the full "
+        "session; it saves nothing, and the card has a Save to plan button. A "
+        "session you save with update_plan_session or add_plan_session is drawn "
+        "the same way by itself, so do not also call show_workout for it. In both "
+        "cases never list the steps, durations, zones or watts in your reply: one "
+        "or two sentences on what the workout is for or what changed."
     )
     if season:
         # Only offered in words when there is a season plan to change.

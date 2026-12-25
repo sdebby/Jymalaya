@@ -10,6 +10,7 @@ from app.ai.claude import (
     COACH_SUGGESTIONS_RULE,
     ClaudeError,
     coach_reply,
+    proposed_workouts_context,
     split_suggestions,
 )
 from app.ai.prompt_builder import build_coach_context, build_general_coach_context
@@ -38,6 +39,13 @@ def coach(body: CoachRequest):
         attached = attached_workouts_context(body.workout_ids)
         if attached:
             context = f"{context}\n\n{attached}"
+    if body.include_context and body.proposed_workouts:
+        proposed = proposed_workouts_context(
+            [w.model_dump(exclude_none=True) for w in body.proposed_workouts]
+        )
+        context = f"{context}\n\n{proposed}"
+    # The workouts this turn draws in the chat: proposed, or saved to the plan.
+    workouts: list[dict] = []
     try:
         reply, plan_updated, settings_updated = coach_reply(
             body.message,
@@ -46,14 +54,18 @@ def coach(body: CoachRequest):
             # with "Include context" off too.
             f"{context}\n\n{COACH_SUGGESTIONS_RULE}",
             tools=body.include_context,
+            shown=workouts,
         )
     except ClaudeError as e:
         raise HTTPException(status_code=503, detail=str(e)) from e
     # The coach's follow-up questions (the chat's chips) come off the end of
     # the reply here, so the athlete and the saved history never see the block.
     reply, suggestions = split_suggestions(reply)
+    if not reply and workouts:
+        reply = "Here is the workout."
     return {
         "reply": reply,
+        "workouts": workouts,
         "plan_updated": plan_updated,
         "settings_updated": settings_updated,
         "suggestions": suggestions,

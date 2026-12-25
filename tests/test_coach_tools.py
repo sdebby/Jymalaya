@@ -266,6 +266,7 @@ def test_endpoint_returns_plan_updated_flag(monkeypatch):
     assert res.status_code == 200
     assert res.json() == {
         "reply": "hi",
+        "workouts": [],
         "plan_updated": True,
         "settings_updated": False,
         "suggestions": [],
