@@ -32,6 +32,8 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
   const [coachAttachment, setCoachAttachment] = useState<CoachAttachment | null>(null);
   // A completed workout being dragged toward the chat (Past Training, today's tile).
   const [chatDropHint, setChatDropHint] = useState<ChatDropHint | null>(null);
+  // A planned session is being carried to another day.
+  const [dayDrag, setDayDrag] = useState(false);
   // The season plan's create modal: closed, or open on an event (or the first).
   const [seasonCreate, setSeasonCreate] = useState<SeasonCreateOpts | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -235,6 +237,7 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
         events={racingEvents}
         onAskCoach={askCoach}
         onChatDropHint={setChatDropHint}
+        onDayDrag={setDayDrag}
         locked={syncing || replanning}
         onMoveSession={async (from, index, to) => {
           await moveSession(from, index, to);
@@ -308,9 +311,10 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
   // only, but stays mounted, hidden, on the others, so its conversation and an
   // answer in flight survive a page change.
   // While a completed workout is carried, everything but the chat is grayed out
-  // (index.css): the chat is the only place that takes it.
+  // (index.css): the chat is the only place that takes it. A planned session
+  // does the same for the next-7-days panel, which dims its own refused days.
   return (
-    <div className={chatDropHint ? "desk desk-chat-only" : "desk"} style={{ minHeight: "100vh", display: "flex", alignItems: "stretch", background: C.pageBg, color: C.text, fontSize: 16, lineHeight: 1.45 }}>
+    <div className={chatDropHint ? "desk desk-chat-only" : dayDrag ? "desk desk-days-only" : "desk"} style={{ minHeight: "100vh", display: "flex", alignItems: "stretch", background: C.pageBg, color: C.text, fontSize: 16, lineHeight: 1.45 }}>
       <SideMenu page={page} primary={primaryEvent} weather={weather} events={events} onSettings={() => setShowSettings(true)} />
       <main style={{ flex: 1, minWidth: 0, maxWidth: 1760, padding: "24px 32px 36px", display: "flex", flexDirection: "column", gap: 28 }}>
         {topBar}
@@ -318,13 +322,13 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
         {modals}
         {vm && p && (
           <>
-            <div key={page} style={{ display: "flex", flexDirection: "column", gap: page === "trends" ? 28 : 12 }}>
+            <div key={page} className="desk-page" style={{ display: "flex", flexDirection: "column", gap: page === "trends" ? 28 : 12 }}>
               {page === "trends" && <TrendsPage vm={vm} workouts={workouts} plan={plan} events={racingEvents} onDay={setDay} />}
               {page === "trends" && <ComingUp plan={plan} onAskCoach={askCoach} />}
               {page === "week" && (
                 <>
                   {p.past}
-                  {p.predicted}
+                  <div className="desk-days">{p.predicted}</div>
                 </>
               )}
               {page === "sports" && (

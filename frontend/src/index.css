@@ -168,7 +168,7 @@ body.session-dragging [data-plan-refused="true"] * {
   cursor: not-allowed !important;
 }
 .plan-day-tile {
-  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease, filter 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
 }
 .plan-session-settled {
   animation: plan-session-settle 0.42s ease-out;
@@ -194,15 +194,24 @@ body.session-dragging [data-plan-refused="true"] * {
 }
 /* Meanwhile the rest of the desktop page is grayed out, so the chat reads as the
    one place to drop it. The notices sit in a display: contents box, which has no
-   opacity of its own. */
+   opacity of its own. A planned session carried to another day grays out the
+   same way: all but the next-7-days panel (desk-days), and inside that panel its
+   header and the days that do not take the drop (drag-dimmed). */
 .desk > aside,
 .desk > main > *,
-.desk-notices > * {
+.desk-page > *,
+.desk-notices > *,
+.drag-dimmable {
   transition: opacity 0.16s ease, filter 0.16s ease;
 }
 .desk-chat-only > aside,
 .desk-chat-only > main > *:not(.desk-chat),
-.desk-chat-only .desk-notices > * {
+.desk-chat-only .desk-notices > *,
+.desk-days-only > aside,
+.desk-days-only > main > *:not(.desk-page),
+.desk-days-only .desk-page > *:not(.desk-days),
+.desk-days-only .desk-notices > *,
+.drag-dimmed {
   opacity: 0.35;
   filter: grayscale(1);
 }
@@ -231,7 +240,9 @@ body.session-dragging [data-plan-refused="true"] * {
   .chat-drop-zone,
   .desk > aside,
   .desk > main > *,
-  .desk-notices > * {
+  .desk-page > *,
+  .desk-notices > *,
+  .drag-dimmable {
     transition: none;
   }
   .plan-session-settled,

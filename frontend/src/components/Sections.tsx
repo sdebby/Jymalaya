@@ -626,7 +626,7 @@ function sessionCardStyle(s: PlanSession, race: boolean, mobile = false): React.
   };
 }
 
-export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, onMoveSession, onChatDropHint, locked }: { plan: Plan | null; settings: AppSettings; workouts: WorkoutRow[]; events: RaceEvent[]; onAskCoach: (a: CoachAttachment) => void; onMoveSession: (fromDate: string, sessionIndex: number, toDate: string) => Promise<void>; onChatDropHint?: (hint: ChatDropHint | null) => void; locked: boolean }) {
+export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, onMoveSession, onChatDropHint, onDayDrag, locked }: { plan: Plan | null; settings: AppSettings; workouts: WorkoutRow[]; events: RaceEvent[]; onAskCoach: (a: CoachAttachment) => void; onMoveSession: (fromDate: string, sessionIndex: number, toDate: string) => Promise<void>; onChatDropHint?: (hint: ChatDropHint | null) => void; onDayDrag?: (dragging: boolean) => void; locked: boolean }) {
   const [detail, setDetail] = useState<PlanAttachment | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   // A phone lists the days top to bottom; a card lifts on a long press.
@@ -685,6 +685,14 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
       if (s) setCarried((c) => c ?? s);
     }
   }, [drag, plan]);
+  // While a session is carried only the days that take it stay clear: this panel
+  // dims its own header and the other days, the page dims everything else.
+  const lifting = !!drag && drag.index !== DROPPED;
+  useEffect(() => {
+    if (!lifting) return;
+    onDayDrag?.(true);
+    return () => onDayDrag?.(false);
+  }, [lifting, onDayDrag]);
   useEffect(() => {
     if (!moveError) return;
     const t = window.setTimeout(() => setMoveError(null), 5000);
@@ -713,10 +721,12 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
 
   return (
     <Card>
-      <CardHead
-        title="Training — Next 7 Days"
-        right={`Planned ${totalHours.toFixed(1)} h · ${Math.round(totalTss)} TSS${mobile ? "" : ` · ${plan.periodization_phase ?? ""} week`}`}
-      />
+      <div className={lifting ? "drag-dimmable drag-dimmed" : "drag-dimmable"}>
+        <CardHead
+          title="Training — Next 7 Days"
+          right={`Planned ${totalHours.toFixed(1)} h · ${Math.round(totalTss)} TSS${mobile ? "" : ` · ${plan.periodization_phase ?? ""} week`}`}
+        />
+      </div>
       {mobile && (
         <div style={{ padding: "4px 13px 0", fontSize: 13, color: C.muted }}>
           {plan.periodization_phase ? `${plan.periodization_phase} week · ` : ""}hold a session to move it to another day
@@ -759,8 +769,9 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                 boxShadow: "0 0 0 1px rgba(250,222,42,.4), 0 0 18px rgba(250,222,42,.25)",
               }
             : { background: C.inner, border: `1px solid ${isToday ? C.fit : C.cardBorder}` };
-          // While a card is carried: every day says whether it takes the drop,
-          // and the one under the cursor takes the card's colour.
+          // While a card is carried: a day that takes the drop is dashed, and
+          // takes the card's colour under the cursor. Every other day is dimmed,
+          // the card's own day included, since a release there moves nothing.
           const source = drag ? { date: drag.date, index: drag.index } : null;
           const isSource = source?.date === d.date;
           const dropOk = !!source && source.index !== DROPPED && canDrop(d.date, source);
@@ -771,13 +782,11 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
             ? { border: `1px solid ${dragColor}`, boxShadow: `0 0 0 1px ${dragColor}, 0 6px 18px rgba(0,0,0,.35)`, transform: "scale(1.02)", background: `linear-gradient(${alpha(dragColor, 12)}, ${alpha(dragColor, 12)}), ${C.inner}` }
             : dropOk
               ? { border: `1px dashed ${C.muted}` }
-              : refused
-                ? { opacity: 0.45 }
-                : {};
+              : {};
           return (
             <div
               key={d.date}
-              className="plan-day-tile"
+              className={lifting && !dropOk ? "plan-day-tile drag-dimmed" : "plan-day-tile"}
               data-plan-date={d.date}
               data-plan-refused={refused}
               style={{ ...tileStyle, ...dropStyle, borderRadius: 3, padding: mobile ? 10 : 8, display: "flex", flexDirection: "column", gap: 6, minHeight: mobile ? 0 : 176 }}

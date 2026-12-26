@@ -1335,6 +1335,12 @@ notes above hold only within a page and on the phone.
   (6) **Send to device is not followed**: a session already sent stays on its old
   day in intervals.icu and on the watch, since nothing records what was sent. The
   athlete sends it again from the new day and removes the old entry there.
+  (7) **Only the days that take the drop stay clear (2026-12-26, the athlete's
+  ask)**, like the workout-to-chat drag: `PredictedWeek` reports `onDayDrag`,
+  `App.tsx` puts `desk-days-only` on the root, and `index.css` grays out all but
+  `.desk-days` (the chat too). Inside the panel its header and every day that
+  refuses the drop, the card's own day included, get `drag-dimmed`. On a phone
+  only the panel itself dims.
   `tests/test_plan_move_route.py` pins the route.
 - **Timeline layout (2026-12-25, the athlete's pick of three mockups)**: desktop
   only; at 1000px and below the phone tabs stay, in the new colours and font.
