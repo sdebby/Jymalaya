@@ -190,25 +190,25 @@ export function EventModal({
   }
 
   if (subAsk && seasonPlan?.event) {
-    const btn: React.CSSProperties = { cursor: "pointer", fontSize: 12.5, fontWeight: 600, padding: "9px 16px", borderRadius: 6, border: "none" };
+    const btn: React.CSSProperties = { cursor: "pointer", fontSize: 13.5, fontWeight: 600, padding: "9px 16px", borderRadius: 6, border: "none" };
     return (
       <div onClick={() => !busy && onClose()} className="m-scrim-dialog" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, padding: 24 }}>
         <div onClick={(e) => e.stopPropagation()} className="m-dialog" style={{ width: 460, maxWidth: "100%", background: C.panel, border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.5)" }}>
-          <div style={{ padding: "13px 18px", borderTop: `3px solid ${C.form}`, borderBottom: `1px solid ${C.border}`, background: C.bar, fontSize: 14, fontWeight: 700, color: C.text }}>
+          <div style={{ padding: "13px 18px", borderTop: `3px solid ${C.action}`, borderBottom: `1px solid ${C.border}`, background: C.bar, fontSize: 14, fontWeight: 700, color: C.text }}>
             Add as a sub event?
           </div>
           <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 10 }}>
             <span style={{ fontSize: 13, color: C.text, lineHeight: 1.5 }}>
               {subAsk.name} is before {seasonPlan.event.name}. Add it as a sub event of your season plan?
             </span>
-            <span style={{ fontSize: 12, color: C.muted, lineHeight: 1.5 }}>
+            <span style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
               The plan eases off around it, by its distance, and {seasonPlan.event.name} stays the goal of every week.
             </span>
-            {error && <span style={{ fontSize: 12, color: C.red }}>{error}</span>}
+            {error && <span style={{ fontSize: 13, color: C.red }}>{error}</span>}
           </div>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, padding: "12px 18px", borderTop: `1px solid ${C.border}`, background: C.bar }}>
             <button onClick={onClose} disabled={busy} style={{ ...btn, background: "transparent", color: C.muted, border: `1px solid ${C.border}` }}>Not now</button>
-            <button onClick={addAsSubEvent} disabled={busy} style={{ ...btn, background: C.form, color: "#fff", opacity: busy ? 0.5 : 1 }}>
+            <button onClick={addAsSubEvent} disabled={busy} style={{ ...btn, background: C.action, color: C.onAction, opacity: busy ? 0.5 : 1 }}>
               {busy ? "Adding..." : "Add sub event"}
             </button>
           </div>
@@ -248,15 +248,15 @@ export function EventModal({
                 >
                   <span style={{ fontSize: 16 }}>{g.icon || "🏆"}</span>
                   <div style={{ minWidth: 0, lineHeight: 1.25 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: C.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{g.name || "Untitled"}</div>
-                    <div style={{ fontSize: 10, color: C.muted }}>{(g.race_date || "no date") + (notRacing ? " · not racing" : "")}</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: C.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{g.name || "Untitled"}</div>
+                    <div style={{ fontSize: 12, color: C.muted }}>{(g.race_date || "no date") + (notRacing ? " · not racing" : "")}</div>
                   </div>
                 </div>
               );
             })}
             <div
               onClick={() => selectEvent(null)}
-              style={{ cursor: "pointer", padding: "8px 10px", borderRadius: 5, fontSize: 12, fontWeight: 600, color: C.form, border: `1px dashed ${C.cardBorder}`, textAlign: "center", marginTop: 4, background: selectedId === null ? C.inner2 : "transparent" }}
+              style={{ cursor: "pointer", padding: "8px 10px", borderRadius: 5, fontSize: 13, fontWeight: 600, color: C.action, border: `1px dashed ${C.cardBorder}`, textAlign: "center", marginTop: 4, background: selectedId === null ? C.inner2 : "transparent" }}
             >
               + New event
             </div>
@@ -270,7 +270,7 @@ export function EventModal({
                   <span
                     key={ic}
                     onClick={() => set("icon", ic)}
-                    style={{ cursor: "pointer", fontSize: 18, width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 6, background: draft.icon === ic ? C.form : C.inner, border: `1px solid ${draft.icon === ic ? C.form : C.cardBorder}` }}
+                    style={{ cursor: "pointer", fontSize: 18, width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 6, background: draft.icon === ic ? C.action : C.inner, border: `1px solid ${draft.icon === ic ? C.action : C.cardBorder}` }}
                   >
                     {ic}
                   </span>
@@ -291,8 +291,7 @@ export function EventModal({
                 </select>
               </Field>
               <Field label="Race date">
-                {/* colorScheme dark makes the native calendar icon/picker render light */}
-                <input type="date" value={draft.race_date} onChange={(e) => set("race_date", e.target.value)} style={{ ...inputStyle, colorScheme: "dark" }} />
+                <input type="date" value={draft.race_date} onChange={(e) => set("race_date", e.target.value)} style={{ ...inputStyle }} />
               </Field>
             </div>
 
@@ -312,7 +311,7 @@ export function EventModal({
             <Field label="Sub-goals">
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: draft.sub_goals.length ? 8 : 0 }}>
                 {draft.sub_goals.map((s, i) => (
-                  <span key={i} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "#dfe0e6", background: C.inner2, border: `1px solid ${C.cardBorder}`, borderRadius: 14, padding: "4px 6px 4px 11px" }}>
+                  <span key={i} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: C.textSoft, background: C.inner2, border: `1px solid ${C.cardBorder}`, borderRadius: 14, padding: "4px 6px 4px 11px" }}>
                     {s}
                     <span onClick={() => set("sub_goals", draft.sub_goals.filter((_, j) => j !== i))} style={{ cursor: "pointer", color: C.muted, fontSize: 13, lineHeight: 1 }}>✕</span>
                   </span>
@@ -334,7 +333,7 @@ export function EventModal({
               <textarea value={draft.notes ?? ""} onChange={(e) => set("notes", e.target.value)} rows={2} placeholder="Anything the coach should know" style={{ ...inputStyle, resize: "vertical", fontFamily: "inherit" }} />
             </Field>
 
-            {error && <div style={{ fontSize: 12, color: C.red }}>{error}</div>}
+            {error && <div style={{ fontSize: 13, color: C.red }}>{error}</div>}
           </div>
         </div>
 
@@ -353,7 +352,7 @@ export function EventModal({
                 disabled={past}
                 onClick={() => set("participating", !participating)}
                 className="participation-switch"
-                style={{ position: "relative", flex: "none", width: 38, height: 22, padding: 0, border: "none", borderRadius: 11, background: participating ? C.form : "#3a3d44", cursor: "inherit" }}
+                style={{ position: "relative", flex: "none", width: 38, height: 22, padding: 0, border: "none", borderRadius: 11, background: participating ? C.action : C.toggleOff, cursor: "inherit" }}
               >
                 <span style={{ position: "absolute", top: 3, left: participating ? 19 : 3, width: 16, height: 16, borderRadius: 8, background: "#fff", transition: "left 150ms ease" }} />
               </button>
@@ -366,7 +365,7 @@ export function EventModal({
             {onPlan && participating && !past && (
               <button onClick={() => save(true)} disabled={busy} style={{ ...btnStyle, background: C.inner2, color: C.text, border: `1px solid ${C.cardBorder}` }}>Save and plan</button>
             )}
-            <button onClick={() => save()} disabled={busy} style={{ ...btnStyle, background: C.form, color: "#fff" }}>{busy ? "Saving…" : "Save event"}</button>
+            <button onClick={() => save()} disabled={busy} style={{ ...btnStyle, background: C.action, color: C.onAction }}>{busy ? "Saving…" : "Save event"}</button>
           </div>
         </div>
       </div>
@@ -377,7 +376,7 @@ export function EventModal({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-      <span style={{ fontSize: 10, letterSpacing: ".06em", textTransform: "uppercase", color: C.muted }}>{label}</span>
+      <span style={{ fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: C.muted }}>{label}</span>
       {children}
     </label>
   );
@@ -390,7 +389,7 @@ const inputStyle: React.CSSProperties = {
   border: `1px solid ${C.cardBorder}`,
   borderRadius: 6,
   padding: "9px 11px",
-  fontSize: 12.5,
+  fontSize: 13.5,
   color: C.text,
   outline: "none",
   boxSizing: "border-box",
@@ -398,7 +397,7 @@ const inputStyle: React.CSSProperties = {
 
 const btnStyle: React.CSSProperties = {
   cursor: "pointer",
-  fontSize: 12.5,
+  fontSize: 13.5,
   fontWeight: 600,
   padding: "9px 16px",
   borderRadius: 6,

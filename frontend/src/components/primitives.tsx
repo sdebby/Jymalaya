@@ -15,7 +15,7 @@ export function Card({
       style={{
         background: C.card,
         border: `1px solid ${C.cardBorder}`,
-        borderTop: accent ? `3px solid ${accent}` : undefined,
+        ...(accent ? { borderTop: `3px solid ${accent}` } : {}),
         borderRadius: 3,
         display: "flex",
         flexDirection: "column",
@@ -30,8 +30,8 @@ export function Card({
 export function CardHead({ title, right }: { title: ReactNode; right?: ReactNode }) {
   return (
     <div className="m-wrap" style={{ padding: "10px 13px 0", display: "flex", justifyContent: "space-between", alignItems: "center", columnGap: 10, rowGap: 2 }}>
-      <span style={{ fontSize: 12, fontWeight: 500, color: C.textSoft }}>{title}</span>
-      {right != null && <span style={{ fontSize: 10, color: C.muted }}>{right}</span>}
+      <span style={{ fontSize: 15, fontWeight: 600, color: C.textSoft }}>{title}</span>
+      {right != null && <span style={{ fontSize: 13, color: C.muted }}>{right}</span>}
     </div>
   );
 }
@@ -49,7 +49,7 @@ export function Empty({ label }: { label: string }) {
         alignItems: "center",
         justifyContent: "center",
         color: C.muted,
-        fontSize: 11,
+        fontSize: 13,
         textAlign: "center",
         padding: 16,
       }}

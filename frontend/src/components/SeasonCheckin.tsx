@@ -72,7 +72,7 @@ export function CheckinCard({ plan, onChanged }: { plan: SeasonPlan; onChanged: 
     const o = ci.options.find((x) => x.choice === ci.choice);
     return (
       <div style={foldStyle}>
-        <span style={{ fontSize: 12, color: C.textSoft }}>
+        <span style={{ fontSize: 13, color: C.textSoft }}>
           {which}: <b style={{ color: C.text }}>{ci.choice ? LABEL[ci.choice] : ""}</b>
           {o ? `, ${o.target_tss} TSS` : ""}
           {ci.status === "auto_applied" ? " (set automatically)" : ""}
@@ -84,7 +84,7 @@ export function CheckinCard({ plan, onChanged }: { plan: SeasonPlan; onChanged: 
   if (ci.status === "pending" && dismissed) {
     return (
       <div style={foldStyle}>
-        <span style={{ fontSize: 12, color: C.textSoft }}>{which}'s check-in is open.</span>
+        <span style={{ fontSize: 13, color: C.textSoft }}>{which}'s check-in is open.</span>
         <SmallLink onClick={() => setDismissed(false)}>Plan {which.toLowerCase()}</SmallLink>
       </div>
     );
@@ -105,10 +105,10 @@ export function CheckinCard({ plan, onChanged }: { plan: SeasonPlan; onChanged: 
       }}
     >
       <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600, color: C.text }}>
+        <span style={{ fontSize: 13.5, fontWeight: 600, color: C.text }}>
           {pending ? `Plan ${which.toLowerCase()}` : `Change ${which.toLowerCase()}`}
         </span>
-        <span style={{ fontSize: 11, color: C.muted2 }}>week of {dayMon(ci.week_start)}</span>
+        <span style={{ fontSize: 13, color: C.muted2 }}>week of {dayMon(ci.week_start)}</span>
       </div>
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "stretch" }}>
@@ -151,7 +151,7 @@ export function CheckinCard({ plan, onChanged }: { plan: SeasonPlan; onChanged: 
                   padding: "8px 10px",
                   borderRadius: 4,
                   background: on ? C.inner2 : C.card,
-                  border: `1px solid ${on ? C.form : C.cardBorder}`,
+                  border: `1px solid ${on ? C.action : C.cardBorder}`,
                   opacity: o.enabled ? 1 : 0.45,
                   display: "flex",
                   flexDirection: "column",
@@ -159,31 +159,31 @@ export function CheckinCard({ plan, onChanged }: { plan: SeasonPlan; onChanged: 
                 }}
               >
                 <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <span style={{ fontSize: 11.5, fontWeight: 600, color: C.text }}>{LABEL[o.choice]}</span>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{LABEL[o.choice]}</span>
                   {recommended && <span style={chipStyle}>Recommended</span>}
                 </span>
                 <span style={{ fontSize: 18, fontWeight: 700, color: C.text, lineHeight: 1.1 }}>{o.target_tss}</span>
-                <span style={{ fontSize: 10.5, color: C.muted3 }}>
+                <span style={{ fontSize: 12, color: C.muted3 }}>
                   TSS · {o.target_hours.toFixed(1)} h · {signed(o.delta_pct_vs_last)}
                 </span>
-                {o.choice === "recovery" && ci.return_week && <span style={{ fontSize: 10, color: C.muted2 }}>a return week</span>}
-                {!o.enabled && o.disabled_reason && <span style={{ fontSize: 10, color: C.muted2, lineHeight: 1.3 }}>{o.disabled_reason}</span>}
+                {o.choice === "recovery" && ci.return_week && <span style={{ fontSize: 12, color: C.muted2 }}>a return week</span>}
+                {!o.enabled && o.disabled_reason && <span style={{ fontSize: 12, color: C.muted2, lineHeight: 1.3 }}>{o.disabled_reason}</span>}
               </button>
             );
           })}
         </div>
       </div>
 
-      <span style={{ fontSize: 11.5, color: C.textSoft }}>{ci.reason}</span>
+      <span style={{ fontSize: 13, color: C.textSoft }}>{ci.reason}</span>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 10.5, color: C.muted2, flex: 1 }}>
+        <span style={{ fontSize: 12, color: C.muted2, flex: 1 }}>
           {pending
             ? startedAlready
               ? `If you don't choose, the next sync sets ${LABEL[ci.recommended]}. You can change it any time this week.`
               : `If you don't choose, ${LABEL[ci.recommended]} is set when the week starts. You can change it any time that week.`
             : "The week's target follows from last week's final total."}
         </span>
-        {error && <span style={{ fontSize: 11, color: C.red }}>{error}</span>}
+        {error && <span style={{ fontSize: 13, color: C.red }}>{error}</span>}
         {pending ? (
           <SmallLink onClick={() => setDismissed(true)}>Skip for now</SmallLink>
         ) : (
@@ -192,7 +192,7 @@ export function CheckinCard({ plan, onChanged }: { plan: SeasonPlan; onChanged: 
         <button
           onClick={submit}
           disabled={busy || !choice}
-          style={{ cursor: "pointer", fontSize: 12, fontWeight: 600, padding: "7px 14px", borderRadius: 6, border: "none", background: C.form, color: "#fff", opacity: busy || !choice ? 0.5 : 1 }}
+          style={{ cursor: "pointer", fontSize: 13, fontWeight: 600, padding: "7px 14px", borderRadius: 6, border: "none", background: C.action, color: C.onAction, opacity: busy || !choice ? 0.5 : 1 }}
         >
           {busy ? "Saving..." : `Set ${which.toLowerCase()}`}
         </button>
@@ -222,16 +222,16 @@ export function FatigueBanner({ plan, onChanged }: { plan: SeasonPlan; onChanged
   }
 
   return (
-    <div style={{ margin: "8px 13px 0", padding: "9px 12px", background: "#2a2214", border: `1px solid ${C.cardBorder}`, borderRadius: 3, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-      <span style={{ fontSize: 12, color: C.textSoft, flex: 1 }}>
+    <div style={{ margin: "8px 13px 0", padding: "9px 12px", background: C.warnBg, border: `1px solid ${C.cardBorder}`, borderRadius: 3, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+      <span style={{ fontSize: 13, color: C.textSoft, flex: 1 }}>
         Fatigue is high (TSB {banner.tsb}). Make the rest of this week easy?
       </span>
-      {error && <span style={{ fontSize: 11, color: C.red }}>{error}</span>}
+      {error && <span style={{ fontSize: 13, color: C.red }}>{error}</span>}
       <SmallLink onClick={() => answer(false)} disabled={busy}>Not now</SmallLink>
       <button
         onClick={() => answer(true)}
         disabled={busy}
-        style={{ cursor: "pointer", fontSize: 12, fontWeight: 600, padding: "7px 14px", borderRadius: 6, border: "none", background: C.fat, color: "#1a1206", opacity: busy ? 0.5 : 1 }}
+        style={{ cursor: "pointer", fontSize: 13, fontWeight: 600, padding: "7px 14px", borderRadius: 6, border: "none", background: C.fat, color: C.onAction, opacity: busy ? 0.5 : 1 }}
       >
         Yes, make it easy
       </button>
@@ -241,8 +241,8 @@ export function FatigueBanner({ plan, onChanged }: { plan: SeasonPlan; onChanged
 
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div style={{ background: C.card, border: `1px solid ${C.cardBorder}`, borderRadius: 4, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 3, fontSize: 11.5, color: C.textSoft, minWidth: 150 }}>
-      <span style={{ fontSize: 10, letterSpacing: ".06em", textTransform: "uppercase", color: C.muted }}>{title}</span>
+    <div style={{ background: C.card, border: `1px solid ${C.cardBorder}`, borderRadius: 4, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 3, fontSize: 13, color: C.textSoft, minWidth: 150 }}>
+      <span style={{ fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: C.muted }}>{title}</span>
       {children}
     </div>
   );
@@ -250,7 +250,7 @@ function Box({ title, children }: { title: string; children: React.ReactNode }) 
 
 function SmallLink({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
-    <button onClick={onClick} disabled={disabled} style={{ background: "none", border: "none", padding: 0, fontSize: 11.5, cursor: "pointer", color: C.muted3, textDecoration: "underline", textUnderlineOffset: 3 }}>
+    <button onClick={onClick} disabled={disabled} style={{ background: "none", border: "none", padding: 0, fontSize: 13, cursor: "pointer", color: C.muted3, textDecoration: "underline", textUnderlineOffset: 3 }}>
       {children}
     </button>
   );
@@ -268,12 +268,12 @@ const foldStyle: React.CSSProperties = {
 };
 
 const chipStyle: React.CSSProperties = {
-  fontSize: 9,
+  fontSize: 12,
   fontWeight: 600,
   letterSpacing: ".04em",
   textTransform: "uppercase",
-  color: C.form,
-  border: `1px solid ${C.form}`,
+  color: C.action,
+  border: `1px solid ${C.action}`,
   borderRadius: 3,
   padding: "0 4px",
 };

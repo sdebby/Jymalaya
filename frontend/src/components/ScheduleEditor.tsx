@@ -162,7 +162,7 @@ export function ScheduleEditor({
                   padding: "10px 0 8px",
                   background: active ? C.modalInner : "transparent",
                   border: "none",
-                  borderBottom: `2px solid ${active ? C.form : "transparent"}`,
+                  borderBottom: `2px solid ${active ? C.action : "transparent"}`,
                   borderRadius: "8px 8px 0 0",
                   marginBottom: -1,
                   fontSize: 13,
@@ -295,7 +295,7 @@ export function ScheduleEditor({
 
       {/* Week limits — read-only, derived from the days above. */}
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: C.modalLabel }}>Week limits</div>
+        <div style={{ fontSize: 13, fontWeight: 600, color: C.modalLabel }}>Week limits</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
           <WeekStat label="Max training days / week" value={trainingDayCount} />
           <WeekStat label="Max consecutive days" value={consecutive} />
@@ -330,7 +330,7 @@ function PersistenceSwitch({ on, onToggle }: { on: boolean; onToggle: () => void
       <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, cursor: "pointer" }}>
         <span
           style={{
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: 600,
             color: C.modalLabel,
             textDecoration: "underline dotted",
@@ -346,7 +346,7 @@ function PersistenceSwitch({ on, onToggle }: { on: boolean; onToggle: () => void
           aria-checked={on}
           aria-label="Workout persistence"
           onClick={onToggle}
-          style={{ position: "relative", flex: "none", width: 38, height: 22, padding: 0, border: "none", borderRadius: 11, background: on ? C.form : "#3a3d44", cursor: "pointer" }}
+          style={{ position: "relative", flex: "none", width: 38, height: 22, padding: 0, border: "none", borderRadius: 11, background: on ? C.action : C.toggleOff, cursor: "pointer" }}
         >
           <span style={{ position: "absolute", top: 3, left: on ? 19 : 3, width: 16, height: 16, borderRadius: 8, background: "#fff", transition: "left 150ms ease" }} />
         </button>

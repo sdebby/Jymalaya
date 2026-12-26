@@ -1,116 +1,214 @@
-// Palette + tokens lifted from the Option A design handoff so the React build
-// matches it pixel-faithfully.
+// Colour tokens. Every C.x is a CSS variable, so one switch on <html> repaints
+// the whole dashboard, SVG attributes included. A token is therefore never a
+// hex string: for a see-through version use alpha(), never `${C.x}55`.
+//
+// Two palettes, from the Timeline design (canvas "Jymalaya dashboard
+// directions", 2026-12-25). Dark is the default.
 
-export const C = {
-  pageBg: "#070809",
-  panel: "#111217",
-  bar: "#0c0d11",
-  border: "#1f2227",
-  card: "#181b1f",
-  cardBorder: "#2c3235",
-  inner: "#1b1e23",
-  inner2: "#23262c",
+const DARK = {
+  pageBg: "#12212c",
+  panel: "#162733",
+  bar: "#0d1922", // the side menu and the phone's bars
+  border: "#2b4150",
+  card: "#182a37",
+  cardBorder: "#2b4150",
+  inner: "#1d3240",
+  inner2: "#254050",
 
-  // Training Days grid. restCell is deliberately lighter than C.card -- an
-  // earlier value of #1b1e23 made rest days vanish into the card background.
-  restCell: "#262a30",
-  restCellBorder: "#31363d",
+  // Primary buttons, switches, selected outlines. Never a sport colour.
+  action: "#4fd6c2",
+  onAction: "#0b2520", // text on any filled accent
+  toggleOff: "#476070",
+  dangerBg: "#3a1f28",
+  okBg: "#17352c",
+  infoBg: "#15303a",
+  warnBg: "#3a2f1a",
 
-  // Past-training panel — the whole card is painted dark blue to set the
-  // completed week apart from the neutral-dark predicted week.
-  pastCard: "#151d2e",
-  pastBorder: "#2f4468",
-  pastInner: "#1a2438",
-  pastInner2: "#223048",
+  // Training Days grid. restCell is deliberately lighter than C.card, or rest
+  // days vanish into the card background.
+  restCell: "#2a4252",
+  restCellBorder: "#38535f",
 
-  text: "#e8e8ef",
-  textSoft: "#d8d9e0",
-  textChip: "#ccccdc",
-  muted: "#767b85",
-  muted2: "#8e939c",
-  muted3: "#a0a3ab",
-  white: "#ffffff",
+  // Past-training panel: blue, to set the completed week apart from the plan.
+  pastCard: "#142a47",
+  pastBorder: "#2f4f7c",
+  pastInner: "#183154",
+  pastInner2: "#234269",
 
-  // Modal chrome (2026-07-26 readability handoff). Modals sit on a slightly
-  // lighter panel than the dashboard cards and carry brighter secondary text,
-  // so their larger type stays legible; the dashboard tokens above are
-  // deliberately left alone.
-  modalPanel: "#14161b", // modal background
-  modalBorder: "#262a30", // modal outline, header/footer rules
-  modalDivider: "#22262c", // full-width rule between body sections
-  modalInner: "#1c1f25", // tag / toggle / close-button fill
-  modalControlBorder: "#2c3138", // tag, input and button outlines
-  modalLabel: "#c7cad2", // field labels, close glyph, cancel button
-  mutedBright: "#8b9099", // uppercase tag labels, helper text
-  mutedBright2: "#aeb2bb", // section descriptions, subtitles
-  successBright: "#8fd489", // computed hints ("= 4:30 min/km"), "completed"
-  dangerText: "#c7a3a8", // danger-zone body copy
+  text: "#edf4f6",
+  textSoft: "#e2ebef",
+  textChip: "#cbd9e0",
+  muted: "#93aab6",
+  muted2: "#a3b8c3",
+  muted3: "#b4c6cf",
+  white: "#ffffff", // the strongest ink
 
-  // accents. fit / fat / form are named for the load series they first drew,
-  // but since 2026-10-27 they mean run / bike / swim (and form blue is also the
-  // primary button and the Fresh zone); the load series have their own below.
-  fit: "#73bf69", // green  · run
-  fat: "#ff9830", // orange · bike
-  form: "#5794f2", // blue  · swim
-  yellow: "#fade2a",
+  modalPanel: "#142530",
+  modalBorder: "#2f4656",
+  modalDivider: "#2b4150",
+  modalInner: "#1f3544",
+  modalControlBorder: "#3a5565",
+  modalLabel: "#cbd9e0",
+  mutedBright: "#a3b8c3",
+  mutedBright2: "#bccdd5",
+  successBright: "#8fdc98",
+  dangerText: "#e6b7bc",
 
-  // Fitness / Fatigue / Form (CTL / ATL / TSB), wherever they are drawn: KPI
-  // gauges, Training Load and Fatigue Zones lines, Load Forecast, season-plan
-  // CTL. Their own hues so a load line never reads as a discipline.
-  ctl: "#2dd4bf", // teal
-  atl: "#ff5fa8", // pink
-  tsb: "#c9cdf5", // silver
-  red: "#f2495c",
-  purple: "#b877d9", // Sessions tile, Analyze button (strength until 2026-11-17)
-  // Strength: a whitish teal (2026-11-17, the athlete's ask), pale enough to
-  // stay apart from the CTL teal above.
-  strength: "#b2f5ea",
+  // Sports: fit = run, fat = bike, form = swim (named for the load series they
+  // first drew). form is also the Fresh zone.
+  fit: "#7dd487",
+  fat: "#ffa34d",
+  form: "#6faeff",
+  yellow: "#fade4b",
 
-  // Recovery series (design system RecoveryTrends). Aliases of purple and red:
-  // the card title and the unit say what each line is, so no new hue.
-  hrv: "#a8f01f", // bright lime
-  restingHr: "#f2495c", // = red
-  sleep: "#A855F7", // weekly sleep bars: bright purple (the athlete's pick, 2026-11-16; #6C7AE0 before)
+  // Fitness / Fatigue / Form (CTL / ATL / TSB): their own hues, so a load line
+  // never reads as a sport.
+  ctl: "#4fd6c2",
+  atl: "#ff8db5",
+  tsb: "#d5dbfa",
+  red: "#ff7c82",
+  purple: "#c597e8", // Sessions tile, Analyze button
+  strength: "#b2f5ea", // a whitish teal
 
-  // Season plan phases: one cool slate hue stepping in lightness, so the bars
-  // never borrow a discipline colour or the yellow. The fills alone are too
-  // dark to carry a bar on C.card, so every bar is outlined in phaseEdge.
-  // Recovery weeks are hatched and the race week is labelled, so neither
-  // depends on colour.
-  phaseBase: "#4a5866",
-  phaseBuild: "#6b7f93",
-  phasePeak: "#9fb4c8",
-  phaseTaper: "#3a444e",
-  phaseEdge: "#8798ab",
+  hrv: "#c6e25a",
+  restingHr: "#ff7c82", // = red
+  sleep: "#b47cff",
 
-  // Season plan phase brackets (the line and label under the bars): bright,
-  // but in the hue gaps between the colours that already mean something --
-  // swim/form blue, bike/fatigue orange, run/fitness green, strength/HRV
-  // purple, HR/danger red, race-day yellow (2026-10-26, the athlete's ask).
-  // Sky sits between teal and blue, indigo between blue and purple, pink
-  // between purple and red, lime between yellow and green. Base was teal until
-  // 2026-10-27, when teal became C.ctl -- the CTL line is drawn on this chart.
-  phaseAccentBase: "#38bdf8", // sky
-  phaseAccentBuild: "#818cf8", // indigo
-  phaseAccentPeak: "#f472b6", // pink
-  phaseAccentTaper: "#a3e635", // lime
+  // Season plan phases: one cool slate hue stepping in lightness, outlined in
+  // phaseEdge; brackets in the hue gaps between the colours that mean something.
+  phaseBase: "#4a6273",
+  phaseBuild: "#6d889b",
+  phasePeak: "#a5bccb",
+  phaseTaper: "#38505f",
+  phaseEdge: "#8ba2b1",
+  phaseAccentBase: "#38bdf8",
+  phaseAccentBuild: "#929cfa",
+  phaseAccentPeak: "#f58ac0",
+  phaseAccentTaper: "#a3e635",
 
-  // Workout-modal stream graphs (2026-11-06, design system WorkoutStreams).
-  // Pace / speed take the discipline colour and heart rate C.red; these three
-  // are the ones with no colour of their own. Power and cadence borrow the
-  // Peak and Build bracket hues: neither means a sport or a zone, and the
-  // season plan never shares a screen with the workout modal.
-  power: "#f472b6", // pink = phaseAccentPeak
-  cadence: "#818cf8", // indigo = phaseAccentBuild
-  elevation: "#a0a3ab", // = muted3, neutral terrain
-  // Efficiency (output / HR, 2026-11-14) is aerobic fitness, so it takes the
-  // Fitness (CTL) teal; the load charts never share a screen with the modal.
-  efficiency: "#2dd4bf", // = ctl
+  // Workout-modal stream graphs.
+  power: "#f58ac0",
+  cadence: "#929cfa",
+  elevation: "#b4c6cf",
+  efficiency: "#4fd6c2",
 
-  // Chart chrome shared by every LineChart.
-  gridline: "rgba(255,255,255,0.05)",
-  crosshair: "rgba(255,255,255,0.18)",
-} as const;
+  gridline: "rgba(255,255,255,0.07)",
+  crosshair: "rgba(255,255,255,0.28)",
+  future: "rgba(255,255,255,0.045)", // the planned days on the timeline
+};
+
+export type Token = keyof typeof DARK;
+
+const LIGHT: Record<Token, string> = {
+  pageBg: "#f6f9fa",
+  panel: "#ffffff",
+  bar: "#e7eef1",
+  border: "#cbd8de",
+  card: "#ffffff",
+  cardBorder: "#cbd8de",
+  inner: "#f0f5f7",
+  inner2: "#e2eaee",
+
+  action: "#0b756a",
+  onAction: "#ffffff",
+  toggleOff: "#93a6b0",
+  dangerBg: "#fbe6e8",
+  okBg: "#e0f2e6",
+  infoBg: "#dff0ee",
+  warnBg: "#fdf0d8",
+
+  restCell: "#d9e2e7",
+  restCellBorder: "#c3d0d7",
+
+  pastCard: "#e3ecf8",
+  pastBorder: "#aec3e0",
+  pastInner: "#f3f7fd",
+  pastInner2: "#d5e2f4",
+
+  text: "#10242f",
+  textSoft: "#1b323f",
+  textChip: "#2d4553",
+  muted: "#566d79",
+  muted2: "#48606d",
+  muted3: "#3f5663",
+  white: "#071821",
+
+  modalPanel: "#ffffff",
+  modalBorder: "#cbd8de",
+  modalDivider: "#d9e3e8",
+  modalInner: "#eef3f5",
+  modalControlBorder: "#b4c4cc",
+  modalLabel: "#2d4553",
+  mutedBright: "#48606d",
+  mutedBright2: "#3f5663",
+  successBright: "#24702f",
+  dangerText: "#8f2a33",
+
+  fit: "#2b7f3a",
+  fat: "#b95300",
+  form: "#1f68c2",
+  yellow: "#8a6a00",
+
+  ctl: "#0b756a",
+  atl: "#b72c66",
+  tsb: "#4a51a0",
+  red: "#bf2f38",
+  purple: "#7b3fa6",
+  strength: "#527a80",
+
+  hrv: "#5c7300",
+  restingHr: "#bf2f38",
+  sleep: "#8136d6",
+
+  phaseBase: "#a9bac5",
+  phaseBuild: "#7f96a5",
+  phasePeak: "#56707f",
+  phaseTaper: "#d0dbe1",
+  phaseEdge: "#6b8290",
+  phaseAccentBase: "#0874a8",
+  phaseAccentBuild: "#4f55c9",
+  phaseAccentPeak: "#b72c78",
+  phaseAccentTaper: "#547300",
+
+  power: "#b72c78",
+  cadence: "#4f55c9",
+  elevation: "#566d79",
+  efficiency: "#0b756a",
+
+  gridline: "rgba(16,36,47,0.10)",
+  crosshair: "rgba(16,36,47,0.35)",
+  future: "rgba(16,36,47,0.05)",
+};
+
+export const C = Object.fromEntries(Object.keys(DARK).map((k) => [k, `var(--c-${k})`])) as Record<Token, string>;
+
+// A token (or any CSS colour) at `pct` percent opacity.
+export const alpha = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
+
+export type ThemeName = "dark" | "light";
+const THEME_KEY = "tricoach.theme";
+
+export function loadTheme(): ThemeName {
+  try {
+    return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
+// Paints the page and remembers the choice for this browser.
+export function applyTheme(name: ThemeName) {
+  const root = document.documentElement;
+  const palette = name === "light" ? LIGHT : DARK;
+  for (const [k, v] of Object.entries(palette)) root.style.setProperty(`--c-${k}`, v);
+  root.style.colorScheme = name;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", palette.bar);
+  try {
+    localStorage.setItem(THEME_KEY, name);
+  } catch {
+    /* private mode: the choice lasts until the reload */
+  }
+}
 
 // Blue → red intensity ramp for HR zones Z1..Z5. Shared so the Heart-Rate
 // Zones donut and the workout modal's zone chips read as the same scale.
@@ -126,10 +224,14 @@ export const HR_ZONE_COLOR: Record<string, string> = {
 // "Zone 4", a "Z2-Z3" range): take the first zone named, so a planned segment
 // lands on the same scale as the HR-zone panels. Anchored to a Z/Zone prefix
 // or a bare digit — a label like "65-75% FTP" must not read as zone 5.
+function zoneDigit(label: string | null | undefined): string | undefined {
+  return label?.match(/z(?:one)?\s*-?\s*([1-5])/i)?.[1] ?? label?.match(/^\s*([1-5])\s*$/)?.[1];
+}
 export function zoneColor(label: string | null | undefined, fallback: string): string {
-  const digit = label?.match(/z(?:one)?\s*-?\s*([1-5])/i)?.[1] ?? label?.match(/^\s*([1-5])\s*$/)?.[1];
+  const digit = zoneDigit(label);
   return (digit && HR_ZONE_COLOR[`Z${digit}`]) || fallback;
 }
+export const zoneNumber = (label: string | null | undefined, fallback = 2) => Number(zoneDigit(label) ?? fallback);
 
 export const DISCIPLINE_COLOR: Record<string, string> = {
   swim: C.form,

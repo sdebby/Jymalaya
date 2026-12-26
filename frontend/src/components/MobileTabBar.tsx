@@ -41,10 +41,10 @@ export function MobileTabBar({ tab, onTab }: { tab: MobileTab; onTab: (t: Mobile
               fontSize: 13,
               fontWeight: on ? 700 : 500,
               letterSpacing: ".02em",
-              color: on ? C.form : C.muted2,
+              color: on ? C.action : C.muted2,
             }}
           >
-            {on && <span style={{ position: "absolute", top: 0, left: "28%", right: "28%", height: 3, borderRadius: "0 0 3px 3px", background: C.form }} />}
+            {on && <span style={{ position: "absolute", top: 0, left: "28%", right: "28%", height: 3, borderRadius: "0 0 3px 3px", background: C.action }} />}
             {t.label}
           </button>
         );

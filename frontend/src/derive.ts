@@ -1,6 +1,7 @@
 // Pure aggregation of API rows into the dashboard view-model. No React here.
 
 import { DISCIPLINE_COLOR, HR_ZONE_COLOR, C } from "./theme";
+import { formZoneOf } from "./formZones";
 import { hm, km, monthDay, pace, round } from "./format";
 import type { LoadRow, Plan, PlanSession, RaceEvent, RecoveryRow, SeasonPhase, SeasonPlan, StructureSegment, Vo2maxRow, WorkoutRow } from "./types";
 
@@ -148,10 +149,23 @@ export interface ZoneBar {
   color: string;
 }
 
+export interface TimelineDay {
+  date: string;
+  ctl: number;
+  atl: number;
+  tsb: number;
+  hrv: number | null;
+  rhr: number | null;
+}
+
 export interface ViewModel {
   hasLoad: boolean;
   loadChart: { ctl: number[]; atl: number[]; tsb: number[]; dates: string[]; xLabels: { i: number; label: string }[] };
   current: { ctl: number; atl: number; tsb: number };
+  // The timeline's past: one row per day of the load window, oldest first.
+  timeline: TimelineDay[];
+  // Fitness over 28 days, fatigue over 7.
+  deltas: { ctl28: number; atl7: number };
   kpis: KpiData;
   weeklyVolume: { cats: string[]; series: { name: string; color: string; values: number[] }[] };
   weeklyTss: { cats: string[]; series: { name: string; color: string; values: number[] }[] };
@@ -532,28 +546,19 @@ function weeklySleep(rows: RecoveryRow[], weeks = TREND_WEEKS): WeeklySleep {
   return { cats, hours, nights, hasData: nights.some((n) => n > 0) };
 }
 
-// Rolling 7-day blocks across the fetched window: block 0 is the last 7 days,
-// block 3 the oldest. The tiles' "vs 4-wk avg" deltas compare block 0 against
-// the mean of all four.
-function weekBlocks(workouts: WorkoutRow[], valueOf: (w: WorkoutRow) => number, blocks = 4): number[] {
-  const out: number[] = new Array(blocks).fill(0);
-  for (const w of workouts) {
-    const b = Math.floor(daysAgo(w.time) / 7);
-    if (b >= 0 && b < blocks) out[b] += valueOf(w);
-  }
-  return out;
-}
-
-// Mean intensity factor per 7-day block. IF is an average, not a total, and a
-// block with no rated workout is NaN rather than 0 so it can be left out.
-function ifBlocks(workouts: WorkoutRow[], blocks = 4): number[] {
-  const buckets: number[][] = Array.from({ length: blocks }, () => []);
-  for (const w of workouts) {
-    if (!w.intensity_factor) continue;
-    const b = Math.floor(daysAgo(w.time) / 7);
-    if (b >= 0 && b < blocks) buckets[b].push(w.intensity_factor);
-  }
-  return buckets.map((xs) => (xs.length ? avg(xs) : NaN));
+// Workouts in 7-day blocks of calendar days: block 0 is the 7 days ending
+// today, block 3 the oldest. The tiles' "vs 4-wk avg" deltas compare block 0
+// against the mean of all four. On the stored `date` field, like the Sessions
+// tile and the Trends facts: a rolling 168 hours also caught the evening of the
+// same weekday a week ago, and counted stale unsplit brick parents.
+function dayBlocks(byDate: Map<string, WorkoutRow[]>, blocks = 4): WorkoutRow[][] {
+  return Array.from({ length: blocks }, (_, b) =>
+    Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (b * 7 + i));
+      return byDate.get(localISO(d)) ?? [];
+    }).flat(),
+  );
 }
 
 const signed = (v: number, digits = 0) => (v >= 0 ? "+" : "-") + Math.abs(v).toFixed(digits);
@@ -563,19 +568,19 @@ function buildKpis(
   current: { ctl: number; atl: number; tsb: number },
   deltas: { ctl28: number; atl7: number },
 ): KpiData {
-  const vol = weekBlocks(workouts, (w) => (w.duration_sec || 0) / 3600);
-  const tss = weekBlocks(workouts, (w) => w.tss || 0);
-  const dist = weekBlocks(workouts, (w) => (w.distance_m || 0) / 1000);
-  const ifs = ifBlocks(workouts);
+  const byDate = groupWorkoutsByDate(workouts);
+  const blocks = dayBlocks(byDate);
+  const totals = (valueOf: (w: WorkoutRow) => number) => blocks.map((rows) => sum(rows.map(valueOf)));
+  const vol = totals((w) => (w.duration_sec || 0) / 3600);
+  const tss = totals((w) => w.tss || 0);
+  const dist = totals((w) => (w.distance_m || 0) / 1000);
+  // Intensity is an average, not a total, and a block with no rated workout is
+  // NaN rather than 0 so it can be left out.
+  const ifs = blocks.map((rows) => avg(rows.flatMap((w) => (w.intensity_factor ? [w.intensity_factor] : []))));
   const rated = ifs.filter((v) => !isNaN(v));
 
-  // The Sessions tile: the 7 calendar days on the stored `date` field, so an
-  // evening workout lands on the athlete's day, and the count is taken from the
-  // same days as the boxes. A rolling 168-hour window (weekBlocks) also caught
-  // the evening of the day before the first box, and counted stale unsplit
-  // brick parents that groupWorkoutsByDate drops. A brick's bike and run legs
-  // still count as two sessions.
-  const byDate = groupWorkoutsByDate(workouts);
+  // The Sessions tile: the same 7 days, one box each. A brick's bike and run
+  // legs count as two sessions.
   const days: number[] = [];
   const dayLetters: string[] = [];
   for (let i = 6; i >= 0; i--) {
@@ -593,7 +598,8 @@ function buildKpis(
     atl: Math.round(current.atl),
     atlSub: `${signed(deltas.atl7)} / 7d`,
     tsb: Math.round(current.tsb),
-    tsbSub: current.tsb < 0 ? "loading" : "fresh",
+    // The Fatigue Zones wording, so the tile and the chart never disagree.
+    tsbSub: formZoneOf(current.tsb).name,
     tss: Math.round(tss[0]),
     tssAvg: Math.round(avg(tss)),
     tssSub: `${signed(tss[0] - avg(tss))} vs avg`,
@@ -607,6 +613,20 @@ function buildKpis(
   };
 }
 
+// Load and recovery points are both stamped midnight UTC, so the ISO prefix is
+// the calendar day. A day with no recovery reading stays null (drawn as a gap).
+function timelineDays(load: LoadRow[], recovery: RecoveryRow[]): TimelineDay[] {
+  const rec = new Map(recovery.map((r) => [r.time.slice(0, 10), r]));
+  return [...load]
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .slice(-TREND_DAYS)
+    .map((r) => {
+      const date = r.time.slice(0, 10);
+      const x = rec.get(date);
+      return { date, ctl: r.ctl ?? 0, atl: r.atl ?? 0, tsb: r.tsb ?? 0, hrv: x?.hrv ?? null, rhr: x?.resting_hr ?? null };
+    });
+}
+
 export function buildViewModel(
   load: LoadRow[],
   workouts: WorkoutRow[],
@@ -618,6 +638,8 @@ export function buildViewModel(
     hasLoad: load.length > 0,
     loadChart: { ctl: lc.ctl, atl: lc.atl, tsb: lc.tsb, dates: lc.dates, xLabels: lc.xLabels },
     current: lc.current,
+    timeline: timelineDays(load, recovery),
+    deltas: lc.deltas,
     kpis: buildKpis(workouts, lc.current, lc.deltas),
     weeklyVolume: weekBuckets(workouts, TREND_WEEKS, (w) => (w.duration_sec || 0) / 3600),
     weeklyTss: weekBuckets(workouts, TREND_WEEKS, (w) => w.tss || 0),

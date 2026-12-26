@@ -36,11 +36,11 @@ function WaitingScreen({ phase, slow }: { phase: Phase; slow: boolean }) {
         <polyline className="heartbeat-pulse" pathLength={100} points={HEARTBEAT_POINTS} fill="none" stroke={C.red} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
       </svg>
       <div style={{ marginTop: 16, color: C.text, fontSize: 18, fontWeight: 500 }}>Jymalaya AI Coach</div>
-      <div style={{ marginTop: 2, color: C.muted, fontSize: 12 }}>Personal Triathlon Training Intelligence</div>
+      <div style={{ marginTop: 2, color: C.muted, fontSize: 13 }}>Personal Triathlon Training Intelligence</div>
       <div className="waiting-status" role="status" style={{ marginTop: 20, color: C.muted3, fontSize: 13, textAlign: "center" }}>
         {MESSAGE[phase]}
       </div>
-      <div style={{ marginTop: 6, color: C.muted, fontSize: 12, textAlign: "center", maxWidth: 420, minHeight: 18 }}>
+      <div style={{ marginTop: 6, color: C.muted, fontSize: 13, textAlign: "center", maxWidth: 420, minHeight: 18 }}>
         {slow ? SLOW_HINT[phase] : ""}
       </div>
     </div>

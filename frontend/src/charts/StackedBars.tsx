@@ -44,8 +44,8 @@ export function StackedBars({ cats, series, w: wProp = 340, h = 200, legend = tr
     const val = (vmax * t) / 4;
     const y = yAt(val);
     grid.push(
-      <line key={`g${t}`} x1={padL} x2={w - padR} y1={y} y2={y} stroke="#fff" strokeOpacity={0.05} />,
-      <text key={`gt${t}`} x={padL - 6} y={y + 3} fontSize={9} fill={C.muted} textAnchor="end">
+      <line key={`g${t}`} x1={padL} x2={w - padR} y1={y} y2={y} stroke={C.text} strokeOpacity={0.05} />,
+      <text key={`gt${t}`} x={padL - 6} y={y + 3} fontSize={10.5} fill={C.muted} textAnchor="end">
         {fmtY ? fmtY(val) : Math.round(val)}
       </text>,
     );
@@ -99,7 +99,7 @@ export function StackedBars({ cats, series, w: wProp = 340, h = 200, legend = tr
               fill={se.color}
               rx={1}
               fillOpacity={hover && !active ? 0.45 : 1}
-              stroke={active ? "#fff" : "none"}
+              stroke={active ? C.text : "none"}
               strokeOpacity={0.6}
               strokeWidth={0.75}
               style={{ cursor: v > 0 ? "pointer" : "default" }}
@@ -110,7 +110,7 @@ export function StackedBars({ cats, series, w: wProp = 340, h = 200, legend = tr
         return (
           <g key={`c${ci}`}>
             {rects}
-            <text x={cx} y={h - 8} fontSize={9} fill={C.muted} textAnchor="middle">
+            <text x={cx} y={h - 8} fontSize={10.5} fill={C.muted} textAnchor="middle">
               {c}
             </text>
           </g>
@@ -122,7 +122,7 @@ export function StackedBars({ cats, series, w: wProp = 340, h = 200, legend = tr
           return (
             <g key={`lg${si}`}>
               <rect x={lx} y={2} width={9} height={9} rx={2} fill={s.color} />
-              <text x={lx + 12} y={10} fontSize={8.5} fill={C.muted3}>
+              <text x={lx + 12} y={10} fontSize={10.5} fill={C.muted3}>
                 {s.name}
               </text>
             </g>
@@ -131,7 +131,7 @@ export function StackedBars({ cats, series, w: wProp = 340, h = 200, legend = tr
       {tip && (
         <g pointerEvents="none">
           <rect x={tipX} y={tipY} width={tipW} height={16} rx={4} fill={C.bar} stroke={C.cardBorder} />
-          <text x={tipX + tipW / 2} y={tipY + 11} fontSize={9} fill={C.text} textAnchor="middle">
+          <text x={tipX + tipW / 2} y={tipY + 11} fontSize={10.5} fill={C.text} textAnchor="middle">
             {tip.text}
           </text>
         </g>

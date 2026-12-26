@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { C, DISCIPLINE_COLOR, zoneColor } from "../theme";
+import { alpha, C, DISCIPLINE_COLOR, zoneColor } from "../theme";
 import { monthDay } from "../format";
 import { groupStructure, localISO, type StructureItem } from "../derive";
 import { useModalKeys } from "../useModalKeys";
@@ -148,7 +148,7 @@ export function SessionModal({
     sections.push(
       <div
         key="send-error"
-        style={{ background: "#2a1416", border: `1px solid ${C.red}`, borderRadius: 8, padding: "10px 12px", fontSize: 12.5, color: C.text }}
+        style={{ background: C.dangerBg, border: `1px solid ${C.red}`, borderRadius: 8, padding: "10px 12px", fontSize: 13.5, color: C.text }}
       >
         {saveError ? `Save failed: ${saveError}` : `Send failed: ${sendError}`}
       </div>,
@@ -180,7 +180,7 @@ export function SessionModal({
                 onClick={save}
                 disabled={saving}
                 title="Put this workout in your 7-day plan"
-                style={{ cursor: saving ? "default" : "pointer", display: "flex", alignItems: "center", gap: 8, background: C.form, opacity: saving ? 0.7 : 1, border: "none", borderRadius: 8, padding: "11px 20px", fontSize: 14, fontWeight: 600, color: "#fff" }}
+                style={{ cursor: saving ? "default" : "pointer", display: "flex", alignItems: "center", gap: 8, background: C.action, opacity: saving ? 0.7 : 1, border: "none", borderRadius: 8, padding: "11px 20px", fontSize: 14, fontWeight: 600, color: C.onAction }}
               >
                 {saving && <Spinner />}
                 {saving ? "Saving…" : "Save to plan"}
@@ -209,7 +209,7 @@ export function SessionModal({
                   padding: "11px 20px",
                   fontSize: 14,
                   fontWeight: 600,
-                  color: "#fff",
+                  color: C.onAction,
                 }}
               >
                 {sending && <Spinner />}
@@ -224,7 +224,7 @@ export function SessionModal({
                 }}
                 title="Ask coach"
                 aria-label="Ask coach"
-                style={{ cursor: "pointer", background: C.form, border: "none", borderRadius: 8, width: 44, height: 44, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff" }}
+                style={{ cursor: "pointer", background: C.action, border: "none", borderRadius: 8, width: 44, height: 44, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", color: C.onAction }}
               >
                 <ChatIcon />
               </button>
@@ -270,11 +270,11 @@ function RepeatBlock({ item, accent }: { item: Extract<StructureItem, { kind: "r
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           <span style={{ fontSize: 18, fontWeight: 700, color: accent }}>{item.count} ×</span>
-          <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: ".03em", textTransform: "uppercase", color: C.mutedBright }}>Repeat</span>
+          <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: ".03em", textTransform: "uppercase", color: C.mutedBright }}>Repeat</span>
         </div>
         <span style={{ fontSize: 13, color: C.mutedBright2 }}>{item.totalMin} min</span>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, borderLeft: `2px solid ${accent}66`, paddingLeft: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, borderLeft: `2px solid ${alpha(accent, 40)}`, paddingLeft: 12 }}>
         {item.steps.map((seg, i) => (
           <div key={i} className="m-wrap" style={{ display: "flex", gap: 12, alignItems: "baseline" }}>
             <SegmentRow seg={seg} accent={accent} nameWidth={82} />
@@ -282,7 +282,7 @@ function RepeatBlock({ item, accent }: { item: Extract<StructureItem, { kind: "r
         ))}
       </div>
       {item.lastRepShort && (
-        <span style={{ fontSize: 12, color: C.mutedBright }}>
+        <span style={{ fontSize: 13, color: C.mutedBright }}>
           No {(item.steps[item.steps.length - 1].segment || "final step").toLowerCase()} after the last rep
         </span>
       )}
@@ -390,7 +390,7 @@ export function TagGrid({ columns = 4, children }: { columns?: number; children:
 export function Tag({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 5, background: C.modalInner, border: `1px solid ${C.modalControlBorder}`, borderRadius: 8, padding: "12px 14px", minWidth: 0 }}>
-      <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: ".03em", textTransform: "uppercase", color: C.mutedBright }}>{label}</span>
+      <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: ".03em", textTransform: "uppercase", color: C.mutedBright }}>{label}</span>
       <span style={{ fontSize: 16, fontWeight: 700, color: color ?? C.white }}>{value}</span>
     </div>
   );
@@ -408,7 +408,7 @@ export function ChipRow({ columns, children }: { columns: number; children: Reac
 // scale; without it the chip stays neutral.
 export function Chip({ name, detail, color }: { name: string; detail: string; color?: string }) {
   return (
-    <span style={{ fontSize: 13.5, textAlign: "center", whiteSpace: "nowrap", minWidth: 0, color: "#e2e4ea", background: color ? `${color}14` : C.modalInner, border: `1px solid ${color ? `${color}66` : C.modalControlBorder}`, borderRadius: 8, padding: "8px 6px" }}>
+    <span style={{ fontSize: 13.5, textAlign: "center", whiteSpace: "nowrap", minWidth: 0, color: C.textSoft, background: color ? `${alpha(color, 8)}` : C.modalInner, border: `1px solid ${color ? `${alpha(color, 40)}` : C.modalControlBorder}`, borderRadius: 8, padding: "8px 6px" }}>
       <strong style={{ color: color ?? C.white }}>{name}</strong> · {detail}
     </span>
   );

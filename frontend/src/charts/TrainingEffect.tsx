@@ -173,11 +173,11 @@ export function TrainingEffectSection({
       <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)", alignItems: "center", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Training Effect</span>
-          <span style={{ fontSize: 12, color: C.mutedBright }}>Garmin's estimate · 0–5.0</span>
+          <span style={{ fontSize: 13, color: C.mutedBright }}>Garmin's estimate · 0–5.0</span>
         </div>
         {benefit ? (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
-            <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: ".08em", color: C.mutedBright }}>PRIMARY BENEFIT</span>
+            <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: ".08em", color: C.mutedBright }}>PRIMARY BENEFIT</span>
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span style={{ width: 10, height: 10, borderRadius: "50%", background: benefit.color, flexShrink: 0 }} />
               <span style={{ fontSize: 19, fontWeight: 700, color: C.text }}>{benefit.name}</span>

@@ -209,11 +209,11 @@ export function SeasonPlanModal({
   return (
     <div onClick={() => !busy && onClose()} className="m-scrim" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 55, padding: 24 }}>
       <div onClick={(e) => e.stopPropagation()} className="m-sheet" style={{ width: 760, maxWidth: "100%", maxHeight: "92vh", display: "flex", flexDirection: "column", background: C.modalPanel, border: `1px solid ${C.modalBorder}`, borderRadius: 8, overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.5)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "13px 18px", borderTop: `3px solid ${C.form}`, borderBottom: `1px solid ${C.modalBorder}`, background: C.bar }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "13px 18px", borderTop: `3px solid ${C.action}`, borderBottom: `1px solid ${C.modalBorder}`, background: C.bar }}>
           <span style={{ fontSize: 14, fontWeight: 700, color: C.text }}>New season plan</span>
           <span style={{ display: "flex", alignItems: "center", gap: 16 }}>
             {steps.map((s, i) => (
-              <span key={s} style={{ fontSize: 11, fontWeight: s === stepName ? 700 : 500, color: s === stepName ? C.text : C.mutedBright }}>
+              <span key={s} style={{ fontSize: 13, fontWeight: s === stepName ? 700 : 500, color: s === stepName ? C.text : C.mutedBright }}>
                 {i + 1}. {s}
               </span>
             ))}
@@ -229,7 +229,7 @@ export function SeasonPlanModal({
                 <Choice active={fitness} title="Fitness" body="No race. Choose each week how hard to go." onClick={() => setMode("fitness")} />
               </div>
               {fitness ? (
-                <span style={{ fontSize: 12.5, color: C.mutedBright2, lineHeight: 1.5 }}>
+                <span style={{ fontSize: 13.5, color: C.mutedBright2, lineHeight: 1.5 }}>
                   The plan sets one week at a time. On the last day of each week you pick the next one: Increase, Stay, Decrease or Recovery, with a recommendation from your form and the week you had. A recovery week comes after every {everyWord} loading weeks{fromProfile("recovery_cadence_weeks") ? ` (${classNote.charAt(0).toLowerCase()}${classNote.slice(1)})` : ""}.
                 </span>
               ) : (
@@ -243,19 +243,19 @@ export function SeasonPlanModal({
                           key={e.event_id}
                           onClick={() => setEventId(e.event_id)}
                           aria-pressed={on}
-                          style={{ display: "flex", alignItems: "center", gap: 12, textAlign: "left", cursor: "pointer", padding: "10px 12px", borderRadius: 6, background: on ? C.inner2 : C.modalInner, border: `1px solid ${on ? C.form : C.modalControlBorder}`, color: C.text }}
+                          style={{ display: "flex", alignItems: "center", gap: 12, textAlign: "left", cursor: "pointer", padding: "10px 12px", borderRadius: 6, background: on ? C.inner2 : C.modalInner, border: `1px solid ${on ? C.action : C.modalControlBorder}`, color: C.text }}
                         >
                           {e.icon && <span style={{ fontSize: 16 }}>{e.icon}</span>}
                           <span style={{ fontSize: 13, fontWeight: 600, flex: 1 }}>{e.name}</span>
-                          <span style={{ fontSize: 12, color: C.mutedBright2 }}>{typeLabel(e.type)}</span>
-                          <span style={{ fontSize: 12, color: C.mutedBright2, minWidth: 56 }}>{dayMon(e.race_date)}</span>
-                          <span style={{ fontSize: 12, color: C.modalLabel, minWidth: 72, textAlign: "right" }}>{weeksAway(e.race_date)} weeks away</span>
+                          <span style={{ fontSize: 13, color: C.mutedBright2 }}>{typeLabel(e.type)}</span>
+                          <span style={{ fontSize: 13, color: C.mutedBright2, minWidth: 56 }}>{dayMon(e.race_date)}</span>
+                          <span style={{ fontSize: 13, color: C.modalLabel, minWidth: 72, textAlign: "right" }}>{weeksAway(e.race_date)} weeks away</span>
                         </button>
                       );
                     })}
                   </div>
                 ) : (
-                  <span style={{ fontSize: 12.5, color: C.mutedBright2 }}>
+                  <span style={{ fontSize: 13.5, color: C.mutedBright2 }}>
                     No upcoming event you are racing. Add one with Manage events, or switch Participating on.
                   </span>
                 )}
@@ -274,14 +274,14 @@ export function SeasonPlanModal({
                       key={e.event_id}
                       onClick={() => setSubOff((off) => (on ? [...off, e.event_id] : off.filter((x) => x !== e.event_id)))}
                       aria-pressed={on}
-                      style={{ display: "flex", alignItems: "center", gap: 12, textAlign: "left", cursor: "pointer", padding: "10px 12px", borderRadius: 6, background: on ? C.inner2 : C.modalInner, border: `1px solid ${on ? C.form : C.modalControlBorder}`, color: C.text, opacity: on ? 1 : 0.75 }}
+                      style={{ display: "flex", alignItems: "center", gap: 12, textAlign: "left", cursor: "pointer", padding: "10px 12px", borderRadius: 6, background: on ? C.inner2 : C.modalInner, border: `1px solid ${on ? C.action : C.modalControlBorder}`, color: C.text, opacity: on ? 1 : 0.75 }}
                     >
-                      <span style={{ width: 14, height: 14, flex: "none", borderRadius: 3, border: `1px solid ${on ? C.form : C.modalControlBorder}`, background: on ? C.form : "transparent" }} />
+                      <span style={{ width: 14, height: 14, flex: "none", borderRadius: 3, border: `1px solid ${on ? C.action : C.modalControlBorder}`, background: on ? C.action : "transparent" }} />
                       {e.icon && <span style={{ fontSize: 16 }}>{e.icon}</span>}
                       <span style={{ fontSize: 13, fontWeight: 600, flex: 1 }}>{e.name}</span>
-                      <span style={{ fontSize: 12, color: C.mutedBright2 }}>{typeLabel(e.type)}</span>
-                      <span style={{ fontSize: 12, color: C.mutedBright2, minWidth: 56 }}>{dayMon(e.race_date)}</span>
-                      <span style={{ fontSize: 12, color: C.modalLabel, minWidth: 72, textAlign: "right" }}>{on ? "Sub event" : "Not in plan"}</span>
+                      <span style={{ fontSize: 13, color: C.mutedBright2 }}>{typeLabel(e.type)}</span>
+                      <span style={{ fontSize: 13, color: C.mutedBright2, minWidth: 56 }}>{dayMon(e.race_date)}</span>
+                      <span style={{ fontSize: 13, color: C.modalLabel, minWidth: 72, textAlign: "right" }}>{on ? "Sub event" : "Not in plan"}</span>
                     </button>
                   );
                 })}
@@ -296,7 +296,7 @@ export function SeasonPlanModal({
                 <input type="number" min={1} max={40} step={0.5} value={hours} placeholder={fromInstr("weekly_hours_cap") && preview?.settings.weekly_hours_cap ? `${preview.settings.weekly_hours_cap} (instructions)` : "no limit"} onChange={(e) => setHours(e.target.value)} style={inputStyle} />
               </Section>
               {convert && (
-                <span style={{ fontSize: 12.5, color: C.mutedBright2, lineHeight: 1.5 }}>
+                <span style={{ fontSize: 13.5, color: C.mutedBright2, lineHeight: 1.5 }}>
                   Your event plan becomes a fitness plan: the weeks already done stay, and from this week on you choose each week's load.
                 </span>
               )}
@@ -304,9 +304,9 @@ export function SeasonPlanModal({
                 <Section label="Focus">
                   <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
                     {FOCUSES.map((f) => (
-                      <button key={f.v} onClick={() => setFocus(f.v)} aria-pressed={focus === f.v} style={{ textAlign: "left", cursor: "pointer", padding: "10px 12px", borderRadius: 6, background: focus === f.v ? C.inner2 : C.modalInner, border: `1px solid ${focus === f.v ? C.form : C.modalControlBorder}`, display: "flex", flexDirection: "column", gap: 4 }}>
+                      <button key={f.v} onClick={() => setFocus(f.v)} aria-pressed={focus === f.v} style={{ textAlign: "left", cursor: "pointer", padding: "10px 12px", borderRadius: 6, background: focus === f.v ? C.inner2 : C.modalInner, border: `1px solid ${focus === f.v ? C.action : C.modalControlBorder}`, display: "flex", flexDirection: "column", gap: 4 }}>
                         <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{f.label}</span>
-                        <span style={{ fontSize: 11.5, color: C.mutedBright2, lineHeight: 1.4 }}>{f.help}</span>
+                        <span style={{ fontSize: 13, color: C.mutedBright2, lineHeight: 1.4 }}>{f.help}</span>
                       </button>
                     ))}
                   </div>
@@ -316,9 +316,9 @@ export function SeasonPlanModal({
               <Section label="Build-up pace" help={ramp == null && fromInstr("ramp") ? "Set by your coach instructions; pick another to override them." : ramp == null && fromProfile("ramp") ? `${classNote}; pick another to override it.` : undefined}>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
                   {RAMPS.map((r) => (
-                    <button key={r.v} onClick={() => setRamp(r.v)} aria-pressed={shownRamp === r.v} style={{ textAlign: "left", cursor: "pointer", padding: "10px 12px", borderRadius: 6, background: shownRamp === r.v ? C.inner2 : C.modalInner, border: `1px solid ${shownRamp === r.v ? C.form : C.modalControlBorder}`, display: "flex", flexDirection: "column", gap: 4 }}>
+                    <button key={r.v} onClick={() => setRamp(r.v)} aria-pressed={shownRamp === r.v} style={{ textAlign: "left", cursor: "pointer", padding: "10px 12px", borderRadius: 6, background: shownRamp === r.v ? C.inner2 : C.modalInner, border: `1px solid ${shownRamp === r.v ? C.action : C.modalControlBorder}`, display: "flex", flexDirection: "column", gap: 4 }}>
                       <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{r.label}</span>
-                      <span style={{ fontSize: 11.5, color: C.mutedBright2, lineHeight: 1.4 }}>{r.help}</span>
+                      <span style={{ fontSize: 13, color: C.mutedBright2, lineHeight: 1.4 }}>{r.help}</span>
                     </button>
                   ))}
                 </div>
@@ -335,7 +335,7 @@ export function SeasonPlanModal({
                   {([["this", "This week"], ["next", "Next week"]] as const).map(([v, label]) => {
                     const on = (start ?? (preview && preview.weeks[0]?.status === "next" ? "next" : "this")) === v;
                     return (
-                      <button key={v} onClick={() => setStart(v)} aria-pressed={on} style={{ cursor: "pointer", padding: "8px 14px", borderRadius: 6, fontSize: 12.5, fontWeight: 600, background: on ? C.inner2 : C.modalInner, border: `1px solid ${on ? C.form : C.modalControlBorder}`, color: C.text }}>
+                      <button key={v} onClick={() => setStart(v)} aria-pressed={on} style={{ cursor: "pointer", padding: "8px 14px", borderRadius: 6, fontSize: 13.5, fontWeight: 600, background: on ? C.inner2 : C.modalInner, border: `1px solid ${on ? C.action : C.modalControlBorder}`, color: C.text }}>
                         {label}
                       </button>
                     );
@@ -354,8 +354,8 @@ export function SeasonPlanModal({
                   />
                 </Section>
               )}
-              {badNumbers && <span style={{ fontSize: 12, color: C.red }}>Hours must be between 0 and 40, and peak CTL between 0 and 200.</span>}
-              {split.invalid && <span style={{ fontSize: 12, color: C.red }}>Each split must be whole percents adding up to 100.</span>}
+              {badNumbers && <span style={{ fontSize: 13, color: C.red }}>Hours must be between 0 and 40, and peak CTL between 0 and 200.</span>}
+              {split.invalid && <span style={{ fontSize: 13, color: C.red }}>Each split must be whole percents adding up to 100.</span>}
             </>
           )}
 
@@ -367,26 +367,26 @@ export function SeasonPlanModal({
                     <PlanBars weeks={preview.weeks} mode={preview.mode} h={200} />
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    <span style={{ fontSize: 12.5, color: C.modalLabel, lineHeight: 1.45 }}>{preview.summary.line1}</span>
-                    <span style={{ fontSize: 12.5, color: C.text, lineHeight: 1.45 }}>{preview.summary.line2}</span>
+                    <span style={{ fontSize: 13.5, color: C.modalLabel, lineHeight: 1.45 }}>{preview.summary.line1}</span>
+                    <span style={{ fontSize: 13.5, color: C.text, lineHeight: 1.45 }}>{preview.summary.line2}</span>
                     {fitness && (
-                      <span style={{ fontSize: 12, color: C.mutedBright2, lineHeight: 1.45 }}>
+                      <span style={{ fontSize: 13, color: C.mutedBright2, lineHeight: 1.45 }}>
                         You will choose each week's load on the last day of the week. The dotted weeks are a projection, not a commitment.
                       </span>
                     )}
                   </div>
                   {warnings.map((w) => (
-                    <span key={w} style={{ fontSize: 12, color: C.fat }}>{w}</span>
+                    <span key={w} style={{ fontSize: 13, color: C.fat }}>{w}</span>
                   ))}
                 </>
               ) : (
-                <span style={{ fontSize: 12.5, color: C.mutedBright2 }}>{loadingPreview ? "Building the preview..." : "No preview yet."}</span>
+                <span style={{ fontSize: 13.5, color: C.mutedBright2 }}>{loadingPreview ? "Building the preview..." : "No preview yet."}</span>
               )}
             </>
           )}
 
-          {previewError && <span style={{ fontSize: 12, color: C.red }}>{previewError}</span>}
-          {error && <span style={{ fontSize: 12, color: C.red }}>{error}</span>}
+          {previewError && <span style={{ fontSize: 13, color: C.red }}>{previewError}</span>}
+          {error && <span style={{ fontSize: 13, color: C.red }}>{error}</span>}
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "12px 18px", borderTop: `1px solid ${C.modalBorder}`, background: C.bar }}>
@@ -397,7 +397,7 @@ export function SeasonPlanModal({
             <button onClick={onClose} disabled={busy} style={{ ...btnStyle, background: "transparent", color: C.modalLabel, border: `1px solid ${C.modalControlBorder}` }}>
               Cancel
             </button>
-            <button onClick={next} disabled={busy || !ready || invalid || (lastStep && !preview)} style={{ ...btnStyle, background: C.form, color: "#fff", opacity: busy || !ready || invalid ? 0.5 : 1 }}>
+            <button onClick={next} disabled={busy || !ready || invalid || (lastStep && !preview)} style={{ ...btnStyle, background: C.action, color: C.onAction, opacity: busy || !ready || invalid ? 0.5 : 1 }}>
               {!lastStep ? "Next" : busy ? "Creating..." : convert ? "Convert plan" : "Create plan"}
             </button>
           </div>
@@ -409,10 +409,10 @@ export function SeasonPlanModal({
 
 function Choice({ title, body, active, note, onClick }: { title: string; body: string; active?: boolean; note?: string; onClick?: () => void }) {
   return (
-    <button onClick={onClick} aria-pressed={active} style={{ textAlign: "left", cursor: "pointer", padding: "14px 16px", borderRadius: 6, background: active ? C.inner2 : C.modalInner, border: `1px solid ${active ? C.form : C.modalControlBorder}`, display: "flex", flexDirection: "column", gap: 5, opacity: active ? 1 : 0.75 }}>
+    <button onClick={onClick} aria-pressed={active} style={{ textAlign: "left", cursor: "pointer", padding: "14px 16px", borderRadius: 6, background: active ? C.inner2 : C.modalInner, border: `1px solid ${active ? C.action : C.modalControlBorder}`, display: "flex", flexDirection: "column", gap: 5, opacity: active ? 1 : 0.75 }}>
       <span style={{ fontSize: 14, fontWeight: 700, color: C.text }}>{title}</span>
-      <span style={{ fontSize: 12, color: C.mutedBright2, lineHeight: 1.4 }}>{body}</span>
-      {note && <span style={{ fontSize: 10, letterSpacing: ".06em", textTransform: "uppercase", color: C.mutedBright }}>{note}</span>}
+      <span style={{ fontSize: 13, color: C.mutedBright2, lineHeight: 1.4 }}>{body}</span>
+      {note && <span style={{ fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: C.mutedBright }}>{note}</span>}
     </button>
   );
 }
@@ -424,7 +424,7 @@ function InstructionsBox({ view, on, onToggle }: { view: SeasonInstructionsView;
   return (
     <div style={{ background: C.modalInner, border: `1px solid ${C.modalControlBorder}`, borderRadius: 6, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <span style={{ fontSize: 10.5, letterSpacing: ".06em", textTransform: "uppercase", color: C.mutedBright }}>From your coach instructions</span>
+        <span style={{ fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: C.mutedBright }}>From your coach instructions</span>
         <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
           <button
             type="button"
@@ -432,25 +432,25 @@ function InstructionsBox({ view, on, onToggle }: { view: SeasonInstructionsView;
             aria-checked={on}
             onClick={onToggle}
             className="participation-switch"
-            style={{ position: "relative", flex: "none", width: 38, height: 22, padding: 0, border: "none", borderRadius: 11, background: on ? C.form : "#3a3d44", cursor: "inherit" }}
+            style={{ position: "relative", flex: "none", width: 38, height: 22, padding: 0, border: "none", borderRadius: 11, background: on ? C.action : C.toggleOff, cursor: "inherit" }}
           >
             <span style={{ position: "absolute", top: 3, left: on ? 19 : 3, width: 16, height: 16, borderRadius: 8, background: "#fff", transition: "left 150ms ease" }} />
           </button>
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: on ? C.text : C.muted }}>Use my instructions</span>
+          <span style={{ fontSize: 13.5, fontWeight: 600, color: on ? C.text : C.muted }}>Use my instructions</span>
         </label>
       </div>
       {!on ? (
-        <span style={{ fontSize: 12.5, color: C.mutedBright2 }}>Left out of this plan. The 7-day plan still follows them.</span>
+        <span style={{ fontSize: 13.5, color: C.mutedBright2 }}>Left out of this plan. The 7-day plan still follows them.</span>
       ) : view.error ? (
-        <span style={{ fontSize: 12.5, color: C.red }}>Could not read your coach instructions ({view.error}). The plan is built without them.</span>
+        <span style={{ fontSize: 13.5, color: C.red }}>Could not read your coach instructions ({view.error}). The plan is built without them.</span>
       ) : (
         <>
-          {view.summary && <span style={{ fontSize: 12.5, color: C.text, lineHeight: 1.45 }}>{view.summary}</span>}
+          {view.summary && <span style={{ fontSize: 13.5, color: C.text, lineHeight: 1.45 }}>{view.summary}</span>}
           {view.applied.map((line) => (
-            <span key={line} style={{ fontSize: 12.5, color: C.successBright }}>{line}</span>
+            <span key={line} style={{ fontSize: 13.5, color: C.successBright }}>{line}</span>
           ))}
           {view.left_to_weekly_plan.length > 0 && (
-            <span style={{ fontSize: 12, color: C.mutedBright2, lineHeight: 1.45 }}>
+            <span style={{ fontSize: 13, color: C.mutedBright2, lineHeight: 1.45 }}>
               Left to the weekly plan: {view.left_to_weekly_plan.join("; ")}.
             </span>
           )}
@@ -463,9 +463,9 @@ function InstructionsBox({ view, on, onToggle }: { view: SeasonInstructionsView;
 function Section({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span style={{ fontSize: 10.5, letterSpacing: ".06em", textTransform: "uppercase", color: C.mutedBright }}>{label}</span>
+      <span style={{ fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: C.mutedBright }}>{label}</span>
       {children}
-      {help && <span style={{ fontSize: 11.5, color: C.mutedBright2, lineHeight: 1.4 }}>{help}</span>}
+      {help && <span style={{ fontSize: 13, color: C.mutedBright2, lineHeight: 1.4 }}>{help}</span>}
     </div>
   );
 }
@@ -476,14 +476,14 @@ const inputStyle: React.CSSProperties = {
   border: `1px solid ${C.modalControlBorder}`,
   borderRadius: 6,
   padding: "9px 11px",
-  fontSize: 12.5,
+  fontSize: 13.5,
   color: C.text,
   outline: "none",
 };
 
 const btnStyle: React.CSSProperties = {
   cursor: "pointer",
-  fontSize: 12.5,
+  fontSize: 13.5,
   fontWeight: 600,
   padding: "9px 16px",
   borderRadius: 6,

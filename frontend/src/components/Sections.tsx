@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { C, DISCIPLINE_COLOR } from "../theme";
+import { alpha, C, DISCIPLINE_COLOR } from "../theme";
 import { api } from "../api";
 import { DROPPED, useSessionDrag, type SessionRef } from "../useSessionDrag";
 import { Card, CardHead, ChartBox, Empty } from "./primitives";
@@ -179,23 +179,23 @@ export function Disciplines({ workouts }: { workouts: WorkoutRow[] }) {
         display: "flex",
         flexDirection: "column",
         gap: 8,
-        background: `linear-gradient(90deg, ${C.form}1a, ${C.fat}1a 36%, ${C.fit}1a 64%, ${C.strength}1a)`,
+        background: `linear-gradient(90deg, ${alpha(C.form, 10)}, ${alpha(C.fat, 10)} 36%, ${alpha(C.fit, 10)} 64%, ${alpha(C.strength, 10)})`,
         borderRadius: 3,
         padding: 12,
       }}
     >
       <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 10, letterSpacing: ".06em", textTransform: "uppercase", color: C.muted }}>Window</span>
+        <span style={{ fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: C.muted }}>Window</span>
         <select
           value={days}
           onChange={(e) => setDays(Number(e.target.value))}
           style={{
-            background: "#181b1f",
+            background: C.card,
             color: C.text,
             border: `1px solid ${C.cardBorder}`,
             borderRadius: 4,
             padding: "4px 8px",
-            fontSize: 11.5,
+            fontSize: 13,
             fontWeight: 600,
             outline: "none",
             cursor: "pointer",
@@ -211,7 +211,7 @@ export function Disciplines({ workouts }: { workouts: WorkoutRow[] }) {
         <Card key={d.name} accent={d.color} style={{ padding: "12px 14px", gap: 10 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span style={{ fontSize: 14, fontWeight: 600, color: C.text, textTransform: "capitalize" }}>{d.name}</span>
-            <span style={{ fontSize: 10, color: C.muted }}>TSS {d.tss}</span>
+            <span style={{ fontSize: 12, color: C.muted }}>TSS {d.tss}</span>
           </div>
           <div style={{ display: "flex", gap: 18 }}>
             <Metric value={d.distLabel} label="volume" />
@@ -231,8 +231,8 @@ export function Disciplines({ workouts }: { workouts: WorkoutRow[] }) {
 function Metric({ value, label, small }: { value: string; label: string; small?: boolean }) {
   return (
     <div>
-      <div style={{ fontSize: small ? 13 : 19, fontWeight: 600, color: small ? C.textChip : "#fff" }}>{value}</div>
-      <div style={{ fontSize: 10, color: C.muted }}>{label}</div>
+      <div style={{ fontSize: small ? 13 : 19, fontWeight: 600, color: small ? C.textChip : C.text }}>{value}</div>
+      <div style={{ fontSize: 12, color: C.muted }}>{label}</div>
     </div>
   );
 }
@@ -245,7 +245,7 @@ export function Distributions({ vm }: { vm: ViewModel }) {
   return (
     // Heart-Rate Zones is 30% narrower than an even third, and the two cards
     // either side split the freed width equally (1.15 + 0.7 + 1.15 = 3).
-    <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.15fr) minmax(0, 0.7fr) minmax(0, 1.15fr)", gap: 10 }}>
+    <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.15fr) minmax(236px, 0.7fr) minmax(0, 1.15fr)", gap: 10 }}>
       <Card style={{ height: 222 }}>
         <CardHead title={<>Weekly TSS &amp; Volume <span style={{ color: C.muted, fontWeight: 400 }}>· last 8 weeks</span></>} />
         <ChartBox>
@@ -322,10 +322,10 @@ function WorkoutCardBody({ workout: w }: { workout: WorkoutRow }) {
   const m = useMobile();
   return (
     <>
-      <div style={{ fontSize: m ? 13.5 : 10, fontWeight: 500, color: "#dfe0e6", lineHeight: 1.25 }}>
+      <div style={{ fontSize: m ? 13.5 : 14, fontWeight: 500, color: C.textSoft, lineHeight: 1.25 }}>
         {w.title || w.discipline}
       </div>
-      <span style={{ fontSize: m ? 11.5 : 9, color: C.muted2 }}>
+      <span style={{ fontSize: m ? 12.5 : 13, color: C.muted2 }}>
         {w.duration_sec != null ? Math.round(w.duration_sec / 60) : "—"} min · {w.tss != null ? Math.round(w.tss) : "—"} TSS
       </span>
     </>
@@ -418,7 +418,7 @@ function useWorkoutChatDrag({
       if (at) setCarried((c) => c ?? at.workout);
     }
   }, [drag, find]);
-  const color = (carried && DISCIPLINE_COLOR[carried.discipline]) || C.form;
+  const color = (carried && DISCIPLINE_COLOR[carried.discipline]) || C.action;
   const lifting = !!drag && drag.index !== DROPPED && !!carried;
   const over = lifting && drag?.overDate === CHAT_TARGET;
   useEffect(() => {
@@ -455,7 +455,7 @@ function useWorkoutChatDrag({
               zIndex: 1000,
               pointerEvents: "none",
               transformOrigin: "center",
-              boxShadow: `0 10px 26px rgba(0,0,0,.5), 0 0 14px ${color}55`,
+              boxShadow: `0 10px 26px rgba(0,0,0,.5), 0 0 14px ${alpha(color, 33)}`,
             }}
           >
             <WorkoutCardBody workout={carried} />
@@ -513,7 +513,7 @@ export function PastWeek({ workouts, onAskCoach, onChatDropHint }: { workouts: W
   const title = (
     <>
       Past Training — Last 7 Days
-      <span style={{ marginLeft: 6, fontSize: 8, fontWeight: 600, color: C.form, textTransform: "uppercase", letterSpacing: ".06em" }}>completed</span>
+      <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, color: C.form, textTransform: "uppercase", letterSpacing: ".06em" }}>completed</span>
     </>
   );
   const cardStyle = { background: C.pastCard, border: `1px solid ${C.pastBorder}` };
@@ -533,7 +533,7 @@ export function PastWeek({ workouts, onAskCoach, onChatDropHint }: { workouts: W
   return (
     <Card style={cardStyle}>
       <CardHead title={title} right={`Completed ${totalHours.toFixed(1)} h · ${Math.round(totalTss)} TSS`} />
-      <div style={{ padding: mobile ? "10px 10px 12px" : "10px 13px 13px", display: "grid", gridTemplateColumns: mobile ? "minmax(0, 1fr)" : "repeat(7,1fr)", gap: 8 }}>
+      <div style={{ padding: mobile ? "10px 10px 12px" : "10px 13px 13px", display: "grid", gridTemplateColumns: mobile ? "minmax(0, 1fr)" : "repeat(7, minmax(0, 1fr))", gap: 8 }}>
         {/* Newest first on a phone, where the list reads top-down from today. */}
         {(mobile ? [...days].reverse() : days).map(({ date, dayName, dayLong, rows }) => {
           const dayTss = rows.reduce((s, w) => s + (w.tss || 0), 0);
@@ -541,26 +541,26 @@ export function PastWeek({ workouts, onAskCoach, onChatDropHint }: { workouts: W
           return (
             <div
               key={date}
-              style={{ background: C.pastInner, border: `1px solid ${C.pastBorder}`, borderRadius: 3, padding: mobile ? 10 : 8, display: "flex", flexDirection: "column", gap: 6, minHeight: mobile ? 0 : 150 }}
+              style={{ background: C.pastInner, border: `1px solid ${C.pastBorder}`, borderRadius: 3, padding: mobile ? 10 : 8, display: "flex", flexDirection: "column", gap: 6, minHeight: mobile ? 0 : 176 }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-                <span style={{ fontSize: mobile ? 14 : 12, fontWeight: 600, color: C.textSoft }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", columnGap: 8 }}>
+                <span style={{ fontSize: mobile ? 14 : 15, fontWeight: 600, color: C.textSoft }}>
                   {mobile ? dayLong : dayName}
-                  {mobile && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 400, color: C.muted }}>{monthDay(date)}</span>}
+                  {mobile && <span style={{ marginLeft: 8, fontSize: 13, fontWeight: 400, color: C.muted }}>{monthDay(date)}</span>}
                 </span>
                 {mobile ? (
                   rows.length === 0 ? (
-                    <span style={{ fontSize: 12, color: C.muted }}>Rest</span>
+                    <span style={{ fontSize: 13, color: C.muted }}>Rest</span>
                   ) : (
-                    <span style={{ fontSize: 11, color: C.muted }}>{(dayMin / 60).toFixed(1)} h · {Math.round(dayTss)} TSS</span>
+                    <span style={{ fontSize: 13, color: C.muted }}>{(dayMin / 60).toFixed(1)} h · {Math.round(dayTss)} TSS</span>
                   )
                 ) : (
-                  <span style={{ fontSize: 9, color: C.muted }}>{monthDay(date)}</span>
+                  <span style={{ fontSize: 12, whiteSpace: "nowrap", color: C.muted }}>{monthDay(date)}</span>
                 )}
               </div>
               {rows.length === 0 ? (
                 !mobile && (
-                <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: C.muted }}>
+                <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: C.muted }}>
                   Rest
                 </div>
                 )
@@ -574,7 +574,7 @@ export function PastWeek({ workouts, onAskCoach, onChatDropHint }: { workouts: W
                 ))
               )}
               {!mobile && (
-                <div style={{ marginTop: "auto", fontSize: 9, color: C.muted }}>
+                <div style={{ marginTop: "auto", fontSize: 12, color: C.muted }}>
                   Σ {(dayMin / 60).toFixed(1)} h · {Math.round(dayTss)} TSS
                 </div>
               )}
@@ -605,11 +605,11 @@ function PlanSessionCard({ session: s, race, footer }: { session: PlanSession; r
   const m = useMobile();
   return (
     <>
-      <div style={{ fontSize: m ? 13.5 : 10, fontWeight: race ? 700 : 500, color: race ? C.white : "#dfe0e6", lineHeight: 1.25 }}>
+      <div style={{ fontSize: m ? 13.5 : 14, fontWeight: race ? 700 : 500, color: race ? C.white : C.textSoft, lineHeight: 1.25 }}>
         {s.title || `${s.discipline} ${s.type ?? ""}`}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: m ? "center" : "baseline" }}>
-        <span style={{ fontSize: m ? 11.5 : 9, color: race ? C.textChip : C.muted2 }}>
+        <span style={{ fontSize: m ? 12.5 : 13, color: race ? C.textChip : C.muted2 }}>
           {s.duration_min ?? "—"} min · {s.estimated_tss ?? "—"} TSS
         </span>
         {footer}
@@ -741,14 +741,14 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
         right={`Planned ${totalHours.toFixed(1)} h · ${Math.round(totalTss)} TSS${mobile ? "" : ` · ${plan.periodization_phase ?? ""} week`}`}
       />
       {mobile && (
-        <div style={{ padding: "4px 13px 0", fontSize: 11, color: C.muted }}>
+        <div style={{ padding: "4px 13px 0", fontSize: 13, color: C.muted }}>
           {plan.periodization_phase ? `${plan.periodization_phase} week · ` : ""}hold a session to move it to another day
         </div>
       )}
       {moveError && (
-        <div style={{ padding: "8px 13px 0", fontSize: 11, color: C.red }}>Could not move the session: {moveError}</div>
+        <div style={{ padding: "8px 13px 0", fontSize: 13, color: C.red }}>Could not move the session: {moveError}</div>
       )}
-      <div style={{ padding: mobile ? "10px 10px 12px" : "10px 13px 13px", display: "grid", gridTemplateColumns: mobile ? "minmax(0, 1fr)" : "repeat(7,1fr)", gap: 8 }}>
+      <div style={{ padding: mobile ? "10px 10px 12px" : "10px 13px 13px", display: "grid", gridTemplateColumns: mobile ? "minmax(0, 1fr)" : "repeat(7, minmax(0, 1fr))", gap: 8 }}>
         {ordered.map(({ day: d, scheduledRecovery, forcedRest, isRest }) => {
           const isToday = d.date === todayISO();
           // Completed work is shown on every past/current day, not just rest
@@ -789,9 +789,9 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
           const dropOk = !!source && source.index !== DROPPED && canDrop(d.date, source);
           const refused = !!source && source.index !== DROPPED && !dropOk && !isSource;
           const hovered = dropOk && drag?.overDate === d.date;
-          const dragColor = (carried && DISCIPLINE_COLOR[carried.discipline]) || C.form;
+          const dragColor = (carried && DISCIPLINE_COLOR[carried.discipline]) || C.action;
           const dropStyle: React.CSSProperties = hovered
-            ? { border: `1px solid ${dragColor}`, boxShadow: `0 0 0 1px ${dragColor}, 0 6px 18px rgba(0,0,0,.35)`, transform: "scale(1.02)", background: `linear-gradient(${dragColor}1f, ${dragColor}1f), ${C.inner}` }
+            ? { border: `1px solid ${dragColor}`, boxShadow: `0 0 0 1px ${dragColor}, 0 6px 18px rgba(0,0,0,.35)`, transform: "scale(1.02)", background: `linear-gradient(${alpha(dragColor, 12)}, ${alpha(dragColor, 12)}), ${C.inner}` }
             : dropOk
               ? { border: `1px dashed ${C.muted}` }
               : refused
@@ -803,19 +803,19 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
               className="plan-day-tile"
               data-plan-date={d.date}
               data-plan-refused={refused}
-              style={{ ...tileStyle, ...dropStyle, borderRadius: 3, padding: mobile ? 10 : 8, display: "flex", flexDirection: "column", gap: 6, minHeight: mobile ? 0 : 150 }}
+              style={{ ...tileStyle, ...dropStyle, borderRadius: 3, padding: mobile ? 10 : 8, display: "flex", flexDirection: "column", gap: 6, minHeight: mobile ? 0 : 176 }}
             >
               {race && (
                 <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 4, background: `linear-gradient(90deg, ${C.form}, ${C.fat}, ${C.fit})` }} />
               )}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                <span style={{ fontSize: mobile ? 14 : 12, fontWeight: race ? 800 : 600, color: race ? C.white : C.textSoft }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", columnGap: 8 }}>
+                <span style={{ fontSize: mobile ? 14 : 15, fontWeight: race ? 800 : 600, color: race ? C.white : C.textSoft, minWidth: 0 }}>
                   {mobile ? d.day_name : String(d.day_name).slice(0, 3)}
                   {race ? (
-                    <span style={{ marginLeft: 5, padding: "1px 4px", borderRadius: 2, background: C.yellow, fontSize: 8, fontWeight: 800, color: C.pageBg, textTransform: "uppercase", letterSpacing: ".06em" }}>race day</span>
+                    <span style={{ marginLeft: 5, padding: "1px 4px", borderRadius: 2, background: C.yellow, fontSize: 11, fontWeight: 800, color: C.pageBg, textTransform: "uppercase", letterSpacing: ".06em" }}>race day</span>
                   ) : (
                     isToday && (
-                      <span style={{ marginLeft: 5, fontSize: 8, fontWeight: 600, color: C.fit, textTransform: "uppercase", letterSpacing: ".06em" }}>today</span>
+                      <span style={{ marginLeft: 5, fontSize: 11, fontWeight: 600, color: C.fit, textTransform: "uppercase", letterSpacing: ".06em" }}>today</span>
                     )
                   )}
                   {/* A day the athlete asked the coach to change: kept when the
@@ -823,13 +823,13 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                   {d.athlete_requested && (
                     <span
                       title="You asked the coach for this day. It is kept when the plan is rebuilt, if you keep your changes."
-                      style={{ marginLeft: 5, fontSize: 8, fontWeight: 600, color: race ? C.white : C.muted3, textTransform: "uppercase", letterSpacing: ".06em" }}
+                      style={{ marginLeft: 5, display: "inline-block", fontSize: 11, fontWeight: 600, color: race ? C.white : C.muted3, textTransform: "uppercase", letterSpacing: ".06em" }}
                     >
                       requested
                     </span>
                   )}
                 </span>
-                <span style={{ fontSize: mobile ? 11 : 9, color: race ? C.yellow : C.muted, whiteSpace: "nowrap" }}>
+                <span style={{ fontSize: mobile ? 12 : 13, color: race ? C.yellow : C.muted, whiteSpace: "nowrap" }}>
                   {monthDay(d.date)}
                   {/* The day's total sits on the header line on a phone. */}
                   {mobile && !(isRest && !hasActual) && ` · ${(dayMin / 60).toFixed(1)} h · ${Math.round(dayTss)} TSS${hasActual ? " actual" : ""}`}
@@ -839,17 +839,17 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 3, padding: "2px 0 4px" }}>
                   {race.icon && <span style={{ fontSize: 26, lineHeight: 1 }}>{race.icon}</span>}
                   <span
-                    style={{ fontSize: 11, fontWeight: 800, color: C.white, lineHeight: 1.25, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+                    style={{ fontSize: 13, fontWeight: 800, color: C.white, lineHeight: 1.25, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
                   >
                     {race.name}
                   </span>
                   {race.type && (
-                    <span style={{ fontSize: 8.5, fontWeight: 700, color: C.fat, textTransform: "uppercase", letterSpacing: ".06em" }}>{race.type}</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: C.fat, textTransform: "uppercase", letterSpacing: ".06em" }}>{race.type}</span>
                   )}
                 </div>
               )}
               {scheduledRecovery && !isRest && (
-                <span style={{ fontSize: 8.5, color: C.muted2, textTransform: "uppercase", letterSpacing: ".05em" }}>
+                <span style={{ fontSize: 11, color: C.muted2, textTransform: "uppercase", letterSpacing: ".05em" }}>
                   added to recovery day
                 </span>
               )}
@@ -861,7 +861,7 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                 />
               ))}
               {hasActual && (
-                <span style={{ fontSize: 8.5, color: C.muted2, textTransform: "uppercase", letterSpacing: ".05em" }}>
+                <span style={{ fontSize: 11, color: C.muted2, textTransform: "uppercase", letterSpacing: ".05em" }}>
                   {isRest ? "rest recommended" : "completed"}
                 </span>
               )}
@@ -869,9 +869,9 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                 // On a race day the hero block marks the day; a "Rest" label
                 // would contradict it (e.g. if the weekday is set as rest).
                 !race && (
-                <div style={{ flex: 1, display: "flex", flexDirection: mobile ? "row" : "column", alignItems: "center", justifyContent: mobile ? "flex-start" : "center", gap: mobile ? 8 : 3, fontSize: mobile ? 12 : 10, color: C.muted }}>
+                <div style={{ flex: 1, display: "flex", flexDirection: mobile ? "row" : "column", alignItems: "center", justifyContent: mobile ? "flex-start" : "center", gap: mobile ? 8 : 3, fontSize: mobile ? 12 : 12, color: C.muted }}>
                   <span>Rest</span>
-                  {forcedRest && <span style={{ fontSize: 8.5, color: C.muted2, textTransform: "uppercase", letterSpacing: ".05em" }}>recovery</span>}
+                  {forcedRest && <span style={{ fontSize: 11, color: C.muted2, textTransform: "uppercase", letterSpacing: ".05em" }}>recovery</span>}
                 </div>
                 )
               ) : (
@@ -928,7 +928,7 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                 })
               )}
               {!mobile && (
-                <div style={{ marginTop: "auto", fontSize: 9, color: C.muted }}>
+                <div style={{ marginTop: "auto", fontSize: 12, color: C.muted }}>
                   Σ {(dayMin / 60).toFixed(1)} h · {Math.round(dayTss)} TSS{hasActual ? " actual" : ""}
                 </div>
               )}
@@ -949,7 +949,7 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
               zIndex: 1000,
               pointerEvents: "none",
               transformOrigin: "center",
-              boxShadow: `0 10px 26px rgba(0,0,0,.5), 0 0 14px ${DISCIPLINE_COLOR[carried.discipline] ?? C.muted}55`,
+              boxShadow: `0 10px 26px rgba(0,0,0,.5), 0 0 14px ${alpha(DISCIPLINE_COLOR[carried.discipline] ?? C.muted, 33)}`,
             }}
           >
             <PlanSessionCard session={carried} race={false} />
@@ -1085,7 +1085,8 @@ function RecoveryCard({
   );
 }
 
-// Run pace and VO2max, two panels across the full width. The Load Forecast that
+// Run pace and VO2max, two panels, on the phone only: the desktop has both as
+// tracks of the Trends timeline. The Load Forecast that
 // used to be the first of three now lives in the load block at the top.
 export function LoadFocusRow({ vm }: { vm: ViewModel }) {
   return (

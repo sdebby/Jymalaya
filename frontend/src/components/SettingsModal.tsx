@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { C } from "../theme";
+import { alpha, C, type ThemeName } from "../theme";
 import { api } from "../api";
 import { ageFromBirthday, pace } from "../format";
 import { clearChat } from "../chatStore";
@@ -57,11 +57,7 @@ const todayISO = (): string => {
 
 // Blue -> green ramp for the activity-class slider. The design carries no
 // gradient tokens, so interpolate between the two accent colours.
-const mixHex = (a: string, b: string, t: number): string => {
-  const ch = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
-  const v = [0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t));
-  return `#${v.map((n) => n.toString(16).padStart(2, "0")).join("")}`;
-};
+const mix = (a: string, b: string, t: number) => `color-mix(in srgb, ${b} ${Math.round(t * 100)}%, ${a})`;
 
 // The schedule's rest days drive the dashboard's recovery-day rendering, so
 // derive the local weekday numbers (0 = Sunday) from it rather than storing
@@ -71,6 +67,8 @@ const restDayNums = (s: WeeklySchedule): number[] =>
     .map((w): number => w.num);
 
 export function SettingsModal({
+  theme,
+  onToggleTheme,
   settings,
   onClose,
   onSave,
@@ -78,6 +76,9 @@ export function SettingsModal({
   onRecalculated,
   onInstructionsSaved,
 }: {
+  // Light or dark: applied at once, not with Save.
+  theme: ThemeName;
+  onToggleTheme: () => void;
   settings: AppSettings;
   onClose: () => void;
   onSave: (s: AppSettings) => void;
@@ -226,7 +227,7 @@ export function SettingsModal({
   const activityClass = profile
     ? Math.min(10, Math.max(0, Math.round(Number(profile.activity_class)) || 0))
     : 4;
-  const activityColor = mixHex(C.form, C.fit, activityClass / 10);
+  const activityColor = mix(C.form, C.fit, activityClass / 10);
 
   const profileDirty =
     profileState === "ready" &&
@@ -344,7 +345,7 @@ export function SettingsModal({
                         style={inputStyle}
                       />
                       {f.hint && (
-                        <span style={{ fontSize: 12, color: C.successBright }}>
+                        <span style={{ fontSize: 13, color: C.successBright }}>
                           {isFinite(num) && num > 0 ? `= ${f.hint(num)}` : " "}
                         </span>
                       )}
@@ -357,10 +358,9 @@ export function SettingsModal({
                     max={todayISO()}
                     value={profile.birthday}
                     onChange={(e) => setProfile((p) => (p ? { ...p, birthday: e.target.value } : p))}
-                    // colorScheme keeps the native date picker and its icon dark.
-                    style={{ ...inputStyle, colorScheme: "dark" }}
+                    style={inputStyle}
                   />
-                  <span style={{ fontSize: 12, color: C.successBright }}>
+                  <span style={{ fontSize: 13, color: C.successBright }}>
                     {birthdayAge != null ? `= ${birthdayAge} years old` : " "}
                   </span>
                 </Field>
@@ -390,11 +390,11 @@ export function SettingsModal({
                           } as React.CSSProperties
                         }
                       />
-                      <span style={{ fontSize: 12, color: C.successBright, minWidth: 16, textAlign: "right" }}>
+                      <span style={{ fontSize: 13, color: C.successBright, minWidth: 16, textAlign: "right" }}>
                         {activityClass}
                       </span>
                     </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: C.mutedBright }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: C.mutedBright }}>
                       <span>Inactive</span>
                       <span>Competitive</span>
                     </div>
@@ -409,7 +409,7 @@ export function SettingsModal({
               </Hint>
             )}
             {recalcNote && !profileDirty && (
-              <span style={{ fontSize: 12, color: C.successBright, lineHeight: 1.5 }}>{recalcNote}</span>
+              <span style={{ fontSize: 13, color: C.successBright, lineHeight: 1.5 }}>{recalcNote}</span>
             )}
           </SettingsSection>
 
@@ -494,16 +494,23 @@ export function SettingsModal({
                 ))}
               </div>
             </Field>
+            <Field label="Colours">
+              <div style={{ display: "flex", gap: 10 }}>
+                {(["dark", "light"] as const).map((t) => (
+                  <ToggleButton key={t} active={theme === t} onClick={() => theme !== t && onToggleTheme()} label={t === "dark" ? "Dark" : "Light"} fontSize={14} padding="12px 0" />
+                ))}
+              </div>
+            </Field>
           </SettingsSection>
 
           <Divider />
 
           {/* ── Danger zone ─────────────────────────────────────────── */}
           <SettingsSection title="Danger zone" titleColor={C.red}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 12, border: `1px solid ${C.red}55`, borderRadius: 10, padding: "16px 18px", background: `${C.red}11` }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12, border: `1px solid ${alpha(C.red, 33)}`, borderRadius: 10, padding: "16px 18px", background: `${alpha(C.red, 7)}` }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <span style={{ fontSize: 14, fontWeight: 700, color: C.white }}>Delete all data</span>
-                <span style={{ fontSize: 12.5, color: C.dangerText, lineHeight: 1.5 }}>
+                <span style={{ fontSize: 13.5, color: C.dangerText, lineHeight: 1.5 }}>
                   Permanently wipes workouts, metrics, events, generated plans and the coach chat.
                   Config (athlete profile, schedule) is kept. Cannot be undone; re-sync from Garmin to start over.
                 </span>
@@ -517,7 +524,7 @@ export function SettingsModal({
                   fontSize: 13.5,
                   padding: "11px 18px",
                   background: deleteState === "idle" ? "transparent" : C.red,
-                  color: deleteState === "idle" ? C.red : "#fff",
+                  color: deleteState === "idle" ? C.red : C.onAction,
                   border: `1px solid ${C.red}`,
                   cursor: deleteState === "deleting" ? "default" : "pointer",
                   opacity: deleteState === "deleting" ? 0.7 : 1,
@@ -529,7 +536,7 @@ export function SettingsModal({
               </button>
             </div>
             {deleteState === "armed" && (
-              <span style={{ fontSize: 12, color: C.red, lineHeight: 1.5 }}>
+              <span style={{ fontSize: 13, color: C.red, lineHeight: 1.5 }}>
                 This really deletes everything — click the button again to proceed, or{" "}
                 <span onClick={() => setDeleteState("idle")} style={{ cursor: "pointer", textDecoration: "underline" }}>cancel</span>.
               </span>
@@ -538,7 +545,7 @@ export function SettingsModal({
         </ModalBody>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "16px 26px", borderTop: `1px solid ${C.modalBorder}`, background: C.bar, flex: "none" }}>
-          <span style={{ fontSize: 12, color: C.red, flex: 1 }}>{error ?? ""}</span>
+          <span style={{ fontSize: 13, color: C.red, flex: 1 }}>{error ?? ""}</span>
           {profileDirty && (
             <button
               onClick={recalculate}
@@ -547,8 +554,8 @@ export function SettingsModal({
               style={{
                 ...btnStyle,
                 background: "transparent",
-                color: C.form,
-                border: `1px solid ${C.form}`,
+                color: C.action,
+                border: `1px solid ${C.action}`,
                 opacity: recalcBusy ? 0.7 : 1,
                 cursor: recalcBusy ? "default" : "pointer",
                 whiteSpace: "nowrap",
@@ -561,7 +568,7 @@ export function SettingsModal({
           <button
             onClick={save}
             disabled={busy}
-            style={{ ...btnStyle, background: C.form, color: "#fff", opacity: busy ? 0.7 : 1, cursor: busy ? "default" : "pointer" }}
+            style={{ ...btnStyle, background: C.action, color: C.onAction, opacity: busy ? 0.7 : 1, cursor: busy ? "default" : "pointer" }}
           >
             {busy ? "Saving…" : "Save"}
           </button>

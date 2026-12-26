@@ -58,8 +58,8 @@ export function GarminErrorModal({
         </div>
 
         <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
-          <span style={{ fontSize: 12.5, color: C.text, lineHeight: 1.5 }}>The sync stopped: {failure.message}</span>
-          <span style={{ fontSize: 12.5, color: C.textChip, lineHeight: 1.5 }}>{failure.action}</span>
+          <span style={{ fontSize: 13.5, color: C.text, lineHeight: 1.5 }}>The sync stopped: {failure.message}</span>
+          <span style={{ fontSize: 13.5, color: C.textChip, lineHeight: 1.5 }}>{failure.action}</span>
           {needsKey && (
             <input
               type="password"
@@ -84,17 +84,17 @@ export function GarminErrorModal({
             />
           )}
           {needsKey && (
-            <span style={{ fontSize: 11.5, color: C.muted, lineHeight: 1.5 }}>
+            <span style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
               The key is checked with Garmin first and saved to the backend's .env file only if Garmin accepts it.
             </span>
           )}
-          {error && <span style={{ fontSize: 11.5, color: C.red }}>{error}</span>}
+          {error && <span style={{ fontSize: 13, color: C.red }}>{error}</span>}
         </div>
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, padding: "12px 18px", borderTop: `1px solid ${C.border}`, background: C.bar }}>
           <button
             onClick={onClose}
-            style={{ cursor: "pointer", fontSize: 12.5, fontWeight: 600, padding: "9px 16px", borderRadius: 6, border: `1px solid ${C.cardBorder}`, background: "transparent", color: C.textChip }}
+            style={{ cursor: "pointer", fontSize: 13.5, fontWeight: 600, padding: "9px 16px", borderRadius: 6, border: `1px solid ${C.cardBorder}`, background: "transparent", color: C.textChip }}
           >
             Close
           </button>
@@ -103,13 +103,13 @@ export function GarminErrorModal({
             disabled={busy}
             style={{
               cursor: busy ? "default" : "pointer",
-              fontSize: 12.5,
+              fontSize: 13.5,
               fontWeight: 600,
               padding: "9px 16px",
               borderRadius: 6,
               border: "none",
-              background: C.form,
-              color: "#fff",
+              background: C.action,
+              color: C.onAction,
               opacity: busy ? 0.7 : 1,
             }}
           >

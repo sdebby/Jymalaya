@@ -19,15 +19,15 @@ const ang = (v: number, min: number, max: number) => 135 + 270 * Math.min(1, Mat
 
 const tileStyle: CSSProperties = { padding: "9px 14px 7px", minWidth: 0, overflow: "hidden" };
 const overline = (color: string = C.muted): CSSProperties => ({
-  fontSize: 10,
+  fontSize: 12,
   lineHeight: "13px",
   letterSpacing: ".05em",
   textTransform: "uppercase",
   color,
 });
 const bigNumber = (color: string): CSSProperties => ({ fontSize: 26, lineHeight: 1, fontWeight: 700, color });
-const subStyle: CSSProperties = { fontSize: 11, lineHeight: "14px", color: C.muted2 };
-const micro: CSSProperties = { fontSize: 9, lineHeight: "12px", color: C.muted };
+const subStyle: CSSProperties = { fontSize: 13, lineHeight: "14px", color: C.muted2 };
+const micro: CSSProperties = { fontSize: 12, lineHeight: "12px", color: C.muted };
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 function BarTile({ label, value, unit, sub, max, maxLabel, ariaLabel }: {
@@ -164,14 +164,14 @@ function SessionsTile({ count, days, letters }: { count: number; days: number[];
               style={{
                 height: 22, boxSizing: "border-box", borderRadius: 2,
                 display: "flex", alignItems: "center", justifyContent: "center",
-                fontSize: 9, lineHeight: "12px", fontWeight: 600,
+                fontSize: 12, lineHeight: "12px", fontWeight: 600,
                 background: on ? C.purple : C.inner2,
                 border: `1px solid ${on ? C.purple : C.cardBorder}`,
                 color: on ? C.pageBg : C.muted2,
               }}
             >
               {letters[i]}
-              {n > 1 && <span style={{ fontSize: 7, lineHeight: "12px", marginLeft: 1, alignSelf: "flex-start" }}>{n}</span>}
+              {n > 1 && <span style={{ fontSize: 10, lineHeight: "12px", marginLeft: 1, alignSelf: "flex-start" }}>{n}</span>}
             </div>
           );
         })}
@@ -189,7 +189,7 @@ export function KpiGrid({ data }: { data: KpiData }) {
       style={
         mobile
           ? { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridTemplateRows: "repeat(4, 103px)", gap: 8 }
-          : { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gridTemplateRows: "repeat(2, minmax(0, 1fr))", gap: 10, height: 216 }
+          : { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gridTemplateRows: "repeat(2, minmax(0, 1fr))", gap: 10, height: 236 }
       }
     >
       <BarTile label="Weekly Volume" value={data.volumeH} unit="h" sub={data.volumeSub} max={15} maxLabel="15 h"

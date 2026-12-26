@@ -36,8 +36,8 @@ export function TssVolumeBars({ cats, tss, hours, w: wProp = 340, h = 200 }: Pro
   const { ref, w } = useChartWidth(h, wProp);
   const hatchId = `hatch${useId().replace(/:/g, "")}`;
 
-  const padL = 34,
-    padR = 26,
+  const padL = 40,
+    padR = 30,
     padT = 20,
     plotB = 130, // bottom of the TSS plot
     labelY = 142, // week labels
@@ -72,11 +72,11 @@ export function TssVolumeBars({ cats, tss, hours, w: wProp = 340, h = 200 }: Pro
   for (let t = 0; t <= 4; t++) {
     const y = plotB - (ih * t) / 4;
     grid.push(
-      <line key={`g${t}`} x1={padL} x2={w - padR} y1={y} y2={y} stroke="#fff" strokeOpacity={0.05} />,
-      <text key={`gl${t}`} x={padL - 6} y={y + 3} fontSize={9} fill={C.muted} textAnchor="end">
+      <line key={`g${t}`} x1={padL} x2={w - padR} y1={y} y2={y} stroke={C.text} strokeOpacity={0.05} />,
+      <text key={`gl${t}`} x={padL - 6} y={y + 3} fontSize={10.5} fill={C.muted} textAnchor="end">
         {Math.round((tTop * t) / 4)}
       </text>,
-      <text key={`gr${t}`} x={w - padR + 6} y={y + 3} fontSize={9} fill={C.muted}>
+      <text key={`gr${t}`} x={w - padR + 6} y={y + 3} fontSize={10.5} fill={C.muted}>
         {fmtH((hTop * t) / 4)}h
       </text>,
     );
@@ -145,7 +145,7 @@ export function TssVolumeBars({ cats, tss, hours, w: wProp = 340, h = 200 }: Pro
               {current && (
                 <rect x={cx(i) - bw / 2} y={yT(totals[i])} width={bw} height={plotB - yT(totals[i])} fill={`url(#${hatchId})`} />
               )}
-              <text x={cx(i)} y={labelY} fontSize={9} fill={C.muted} textAnchor="middle">
+              <text x={cx(i)} y={labelY} fontSize={10.5} fill={C.muted} textAnchor="middle">
                 {c}
               </text>
             </g>
@@ -170,7 +170,7 @@ export function TssVolumeBars({ cats, tss, hours, w: wProp = 340, h = 200 }: Pro
         )}
 
         <line x1={padL} x2={w - padR} y1={divY} y2={divY} stroke={C.cardBorder} />
-        <text x={padL - 6} y={(stripT + stripB) / 2 + 3} fontSize={9} fill={C.muted} textAnchor="end">
+        <text x={padL - 6} y={(stripT + stripB) / 2 + 3} fontSize={10.5} fill={C.muted} textAnchor="end">
           TSS/h
         </text>
         {linePts && (
@@ -180,7 +180,7 @@ export function TssVolumeBars({ cats, tss, hours, w: wProp = 340, h = 200 }: Pro
           isNaN(v) ? null : (
             <g key={`i${i}`}>
               <circle cx={cx(i)} cy={yI(v)} r={2.6} fill={C.card} stroke={C.text} strokeWidth={2} />
-              <text x={cx(i)} y={yI(v) - 6} fontSize={8.5} fill={C.muted3} textAnchor="middle">
+              <text x={cx(i)} y={yI(v) - 6} fontSize={10.5} fill={C.muted3} textAnchor="middle">
                 {Math.round(v)}
               </text>
             </g>
@@ -188,7 +188,8 @@ export function TssVolumeBars({ cats, tss, hours, w: wProp = 340, h = 200 }: Pro
         )}
 
         {legend.map((s, si) => {
-          const lx = padL + si * 62;
+          // Spaced by name length, so all five fit when the card is narrow.
+          const lx = padL + legend.slice(0, si).reduce((x, p) => x + 22 + p.name.length * 5.9, 0);
           return (
             <g key={`lg${si}`}>
               {s.color ? (
@@ -196,7 +197,7 @@ export function TssVolumeBars({ cats, tss, hours, w: wProp = 340, h = 200 }: Pro
               ) : (
                 <rect x={lx + 1.5} y={3.5} width={6} height={6} transform={`rotate(45 ${lx + 4.5} 6.5)`} fill={C.card} stroke={C.text} strokeWidth={1.5} />
               )}
-              <text x={lx + 12} y={10} fontSize={8.5} fill={C.muted3}>
+              <text x={lx + 12} y={10} fontSize={10.5} fill={C.muted3}>
                 {s.name}
               </text>
             </g>
@@ -216,13 +217,13 @@ export function TssVolumeBars({ cats, tss, hours, w: wProp = 340, h = 200 }: Pro
           />
         ))}
         {hover != null && (
-          <line x1={cx(hover)} x2={cx(hover)} y1={padT} y2={plotB} stroke="#fff" strokeOpacity={0.18} pointerEvents="none" />
+          <line x1={cx(hover)} x2={cx(hover)} y1={padT} y2={plotB} stroke={C.text} strokeOpacity={0.18} pointerEvents="none" />
         )}
         {tip && (
           <g pointerEvents="none">
             <rect x={tipX} y={tipY} width={tipW} height={tipH} rx={4} fill={C.bar} stroke={C.cardBorder} />
             {tip.lines.map((l, li) => (
-              <text key={li} x={tipX + tipW / 2} y={tipY + 13 + li * 12} fontSize={9} fill={li ? C.muted3 : C.text} textAnchor="middle">
+              <text key={li} x={tipX + tipW / 2} y={tipY + 13 + li * 12} fontSize={10.5} fill={li ? C.muted3 : C.text} textAnchor="middle">
                 {l}
               </text>
             ))}

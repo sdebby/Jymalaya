@@ -321,15 +321,15 @@ function StreamChart({
     onHover(Math.abs(times[a] - t) <= Math.abs(times[b] - t) ? a : b);
   }
 
-  const label = { fontSize: 9, fill: C.mutedBright } as const;
+  const label = { fontSize: 12, fill: C.mutedBright } as const;
   return (
     <div style={{ boxSizing: "border-box", padding: "10px 12px 6px", display: "flex", flexDirection: "column", gap: 4, background: C.modalInner, border: `1px solid ${C.modalControlBorder}`, borderRadius: 8 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
         <span style={{ width: 9, height: 9, borderRadius: 2, flex: "none", alignSelf: "center", background: s.color }} />
-        <span style={{ fontSize: 12, fontWeight: 600, color: C.textSoft }}>{s.title}</span>
-        <span style={{ fontSize: 11, color: C.mutedBright }}>{s.unit}</span>
+        <span style={{ fontSize: 13, fontWeight: 600, color: C.textSoft }}>{s.title}</span>
+        <span style={{ fontSize: 13, color: C.mutedBright }}>{s.unit}</span>
         <span style={{ flexGrow: 1 }} />
-        <span style={{ fontSize: 12, fontWeight: 600, color: hover != null ? s.color : C.mutedBright2, fontVariantNumeric: "tabular-nums", whiteSpace: "pre" }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: hover != null ? s.color : C.mutedBright2, fontVariantNumeric: "tabular-nums", whiteSpace: "pre" }}>
           {readout}
         </span>
       </div>
@@ -406,10 +406,10 @@ export function ZoneBar({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: C.textSoft }}>{title}</span>
-        <span style={{ fontSize: 11, color: C.mutedBright }}>{basis}</span>
+        <span style={{ fontSize: 13, fontWeight: 600, color: C.textSoft }}>{title}</span>
+        <span style={{ fontSize: 13, color: C.mutedBright }}>{basis}</span>
         <span style={{ flexGrow: 1 }} />
-        <span style={{ fontSize: 12, color: C.mutedBright2 }}>{Math.round(total / 60)} min</span>
+        <span style={{ fontSize: 13, color: C.mutedBright2 }}>{Math.round(total / 60)} min</span>
       </div>
       <div
         role="img"
@@ -422,7 +422,7 @@ export function ZoneBar({
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", columnGap: 16, rowGap: 4 }}>
         {legend.map((l) => (
-          <div key={l.z} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, whiteSpace: "nowrap", opacity: l.sec >= 30 ? 1 : 0.4 }}>
+          <div key={l.z} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 13, whiteSpace: "nowrap", opacity: l.sec >= 30 ? 1 : 0.4 }}>
             <span style={{ width: 9, height: 9, borderRadius: 2, flex: "none", background: l.color }} />
             <span style={{ fontWeight: 600, color: l.color === C.muted ? C.mutedBright2 : l.color }}>{l.z}</span>
             <span style={{ color: C.modalLabel, fontVariantNumeric: "tabular-nums" }}>{Math.round(l.sec / 60)} min</span>

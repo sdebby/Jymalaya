@@ -33,8 +33,8 @@ export function BarsLine({ cats, bars, line, w: wProp = 620, h = 200, fmtY }: Pr
     const val = (vmax * t) / 4;
     const y = yAt(val);
     grid.push(
-      <line key={`g${t}`} x1={padL} x2={w - padR} y1={y} y2={y} stroke="#fff" strokeOpacity={0.05} />,
-      <text key={`gt${t}`} x={padL - 6} y={y + 3} fontSize={9} fill={C.muted} textAnchor="end">
+      <line key={`g${t}`} x1={padL} x2={w - padR} y1={y} y2={y} stroke={C.text} strokeOpacity={0.05} />,
+      <text key={`gt${t}`} x={padL - 6} y={y + 3} fontSize={10.5} fill={C.muted} textAnchor="end">
         {fmtY ? fmtY(val) : Math.round(val)}
       </text>,
     );
@@ -56,11 +56,11 @@ export function BarsLine({ cats, bars, line, w: wProp = 620, h = 200, fmtY }: Pr
           <g key={`c${ci}`}>
             <rect x={cx(ci) - bw / 2} y={y} width={bw} height={Math.max(0, yAt(0) - y)} fill={bars.color} fillOpacity={0.75} rx={1} />
             {v > 0 && (
-              <text x={cx(ci)} y={y - 4} fontSize={8.5} fill={C.muted3} textAnchor="middle">
+              <text x={cx(ci)} y={y - 4} fontSize={10.5} fill={C.muted3} textAnchor="middle">
                 {Math.round(v)}
               </text>
             )}
-            <text x={cx(ci)} y={h - 8} fontSize={9} fill={C.muted} textAnchor="middle">
+            <text x={cx(ci)} y={h - 8} fontSize={10.5} fill={C.muted} textAnchor="middle">
               {c}
             </text>
           </g>
@@ -75,7 +75,7 @@ export function BarsLine({ cats, bars, line, w: wProp = 620, h = 200, fmtY }: Pr
         return (
           <g key={`lg${k}`}>
             <rect x={lx} y={2} width={9} height={9} rx={2} fill={s.color} />
-            <text x={lx + 13} y={10} fontSize={9} fill={C.muted3}>
+            <text x={lx + 13} y={10} fontSize={10.5} fill={C.muted3}>
               {s.name}
             </text>
           </g>

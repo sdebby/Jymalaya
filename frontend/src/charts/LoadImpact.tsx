@@ -101,7 +101,7 @@ export function LoadImpactSection({ tss }: { tss: number }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Load impact</span>
-        <span style={{ fontSize: 12, color: C.mutedBright }}>{Math.round(tss)} TSS against a rest day · 1 dot = 1 point</span>
+        <span style={{ fontSize: 13, color: C.mutedBright }}>{Math.round(tss)} TSS against a rest day · 1 dot = 1 point</span>
       </div>
       <div style={{ width: "100%", maxWidth: ROW_W, margin: "0 auto", containerType: "inline-size", ["--impact-row" as string]: mobile ? Math.round((DIAL_ROW - 3 * GAP) / 3) : undefined }}>
         <div style={{ display: "grid", gridTemplateColumns: mobile ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))", gap: mobile ? 6 : GAP }}>

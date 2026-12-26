@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
-import { C, DISCIPLINE_COLOR } from "../theme";
+import { alpha, C, DISCIPLINE_COLOR } from "../theme";
 import { api, isAbortError } from "../api";
 import {
   clearChat,
@@ -47,7 +47,7 @@ const BTN: CSSProperties = {
   alignItems: "center",
   padding: "0 18px",
   borderRadius: 6,
-  fontSize: 12.5,
+  fontSize: 13.5,
   fontWeight: 600,
   flex: "none",
 };
@@ -249,7 +249,7 @@ function CoachIcon() {
     <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
       <path
         d="M4.2 2.6 H11.8 A2.6 2.6 0 0 1 14.4 5.2 V8.2 A2.6 2.6 0 0 1 11.8 10.8 H7.6 L4.6 13.4 V10.8 A2.6 2.6 0 0 1 2 8.2 V5.2 A2.6 2.6 0 0 1 4.2 2.6 Z"
-        stroke={C.form}
+        stroke={C.action}
         strokeWidth="1.3"
         strokeLinejoin="round"
       />
@@ -267,6 +267,7 @@ export function CoachChat({
   onClearAttachment,
   onPlanUpdated,
   fill = false,
+  visible = true,
 }: {
   workouts: WorkoutRow[];
   plan: Plan | null;
@@ -278,6 +279,8 @@ export function CoachChat({
   onPlanUpdated: () => void;
   // The phone layout: the chat is a whole tab and fills its height.
   fill?: boolean;
+  // False while another page or tab hides the (still mounted) chat.
+  visible?: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMsg[]>(() => {
     const saved = loadChat();
@@ -370,7 +373,8 @@ export function CoachChat({
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
     // Not on every message change: saving a card further up must not scroll away from it.
-  }, [messages.length, loading]);
+    // Again on being shown: an answer that came while hidden could not scroll.
+  }, [messages.length, loading, visible]);
 
   useEffect(() => {
     saveChat(messages);
@@ -567,7 +571,7 @@ export function CoachChat({
   // workout, the workout's colour once the cursor is over it.
   const dropStyle: CSSProperties = dropHint
     ? dropHint.over
-      ? { border: `1px solid ${dropHint.color}`, boxShadow: `0 0 0 1px ${dropHint.color}, 0 6px 18px rgba(0,0,0,.35)`, background: `linear-gradient(${dropHint.color}14, ${dropHint.color}14), ${C.card}` }
+      ? { border: `1px solid ${dropHint.color}`, boxShadow: `0 0 0 1px ${dropHint.color}, 0 6px 18px rgba(0,0,0,.35)`, background: `linear-gradient(${alpha(dropHint.color, 8)}, ${alpha(dropHint.color, 8)}), ${C.card}` }
       : { border: `1px dashed ${C.muted}` }
     : {};
 
@@ -591,8 +595,8 @@ export function CoachChat({
           display: "flex",
           alignItems: "center",
           padding: 2,
-          background: includeContext ? C.form : C.inner2,
-          border: `1px solid ${includeContext ? C.form : C.cardBorder}`,
+          background: includeContext ? C.action : C.inner2,
+          border: `1px solid ${includeContext ? C.action : C.cardBorder}`,
           transition: "background .15s, border-color .15s",
         }}
       >
@@ -607,7 +611,7 @@ export function CoachChat({
           }}
         />
       </span>
-      <span style={{ fontSize: 11, color: includeContext ? C.textChip : C.muted }}>
+      <span style={{ fontSize: 13, color: includeContext ? C.textChip : C.muted }}>
         Include context
       </span>
     </div>
@@ -630,8 +634,8 @@ export function CoachChat({
             <CoachIcon />
           </div>
           <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.25 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: C.text }}>Coach</span>
-            <span style={{ fontSize: 10, color: C.muted }}>{fill ? "last 7 days saved" : "Ask about your training · last 7 days saved"}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>Coach</span>
+            <span style={{ fontSize: 12, color: C.muted }}>{fill ? "last 7 days saved" : "Ask about your training · last 7 days saved"}</span>
           </div>
         </div>
         {/* On a phone the switch moves up here, leaving the input row its width. */}
@@ -639,7 +643,7 @@ export function CoachChat({
         <div
           onClick={resetChat}
           title="Clear the saved conversation"
-          style={{ cursor: "pointer", fontSize: fill ? 12 : 10.5, color: C.muted, border: `1px solid ${C.cardBorder}`, borderRadius: 4, padding: fill ? "6px 11px" : "3px 9px" }}
+          style={{ cursor: "pointer", fontSize: 12, color: C.muted, border: `1px solid ${C.cardBorder}`, borderRadius: 4, padding: fill ? "6px 11px" : "3px 9px" }}
         >
           Clear
         </div>
@@ -651,13 +655,13 @@ export function CoachChat({
             <div
               style={{
                 maxWidth: fill ? "88%" : "76%",
-                background: m.role === "user" ? C.form : C.inner2,
-                border: `1px solid ${m.role === "user" ? C.form : C.cardBorder}`,
-                color: m.role === "user" ? "#fff" : m.error ? C.red : "#dfe0e6",
+                background: m.role === "user" ? alpha(C.action, 20) : C.inner2,
+                border: `1px solid ${m.role === "user" ? C.action : C.cardBorder}`,
+                color: m.role === "user" ? C.text : m.error ? C.red : C.textSoft,
                 fontWeight: m.error ? 700 : undefined,
                 borderRadius: 10,
                 padding: "9px 13px",
-                fontSize: fill ? 14 : 12.5,
+                fontSize: fill ? 14 : 13.5,
                 lineHeight: 1.55,
                 // Markdown supplies its own block layout for coach replies.
                 whiteSpace: m.role === "user" || m.error ? "pre-wrap" : "normal",
@@ -686,10 +690,10 @@ export function CoachChat({
               />
             ))}
             {m.planUpdated && (
-              <span style={{ fontSize: 9.5, color: C.fit, paddingLeft: 4 }}>plan updated</span>
+              <span style={{ fontSize: 12, color: C.fit, paddingLeft: 4 }}>plan updated</span>
             )}
             {m.settingsUpdated && (
-              <span style={{ fontSize: 9.5, color: C.fit, paddingLeft: 4 }}>settings updated</span>
+              <span style={{ fontSize: 12, color: C.fit, paddingLeft: 4 }}>settings updated</span>
             )}
           </div>
         ))}
@@ -698,7 +702,7 @@ export function CoachChat({
             <div
               role="status"
               aria-label="Coach is thinking"
-              style={{ background: C.inner2, border: `1px solid ${C.cardBorder}`, color: C.muted2, borderRadius: 10, padding: "9px 13px", fontSize: 12.5 }}
+              style={{ background: C.inner2, border: `1px solid ${C.cardBorder}`, color: C.muted2, borderRadius: 10, padding: "9px 13px", fontSize: 13.5 }}
             >
               <span className="typing-dots">
                 <span />
@@ -716,7 +720,7 @@ export function CoachChat({
           <div
             key={s}
             onClick={() => ask(s)}
-            style={{ cursor: "pointer", fontSize: fill ? 13 : 11, color: C.textChip, background: C.inner2, border: `1px solid ${C.cardBorder}`, borderRadius: 16, padding: fill ? "8px 13px" : "5px 11px", whiteSpace: fill ? "nowrap" : undefined }}
+            style={{ cursor: "pointer", fontSize: 13, color: C.textChip, background: C.inner2, border: `1px solid ${C.cardBorder}`, borderRadius: 16, padding: fill ? "8px 13px" : "5px 11px", whiteSpace: fill ? "nowrap" : undefined }}
           >
             {s}
           </div>
@@ -725,7 +729,7 @@ export function CoachChat({
 
       {cmdHints.length > 0 && (
         <div style={{ margin: "0 16px 8px", background: C.inner2, border: `1px solid ${C.cardBorder}`, borderRadius: 6, overflow: "hidden" }}>
-          <div style={{ padding: "5px 11px", fontSize: 9.5, letterSpacing: ".05em", textTransform: "uppercase", color: C.muted, borderBottom: `1px solid ${C.cardBorder}` }}>
+          <div style={{ padding: "5px 11px", fontSize: 12, letterSpacing: ".05em", textTransform: "uppercase", color: C.muted, borderBottom: `1px solid ${C.cardBorder}` }}>
             Commands · Tab to complete
           </div>
           {cmdHints.map((c) => (
@@ -737,8 +741,8 @@ export function CoachChat({
               }}
               style={{ cursor: "pointer", display: "flex", alignItems: "baseline", gap: 10, padding: "6px 11px" }}
             >
-              <span style={{ fontSize: 12, fontWeight: 600, color: C.text, fontFamily: "monospace" }}>{c.cmd}</span>
-              <span style={{ fontSize: 11, color: C.muted2 }}>{c.desc}</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{c.cmd}</span>
+              <span style={{ fontSize: 13, color: C.muted2 }}>{c.desc}</span>
             </div>
           ))}
         </div>
@@ -762,16 +766,16 @@ export function CoachChat({
           }}
         >
           <span style={{ width: 8, height: 8, borderRadius: "50%", background: DISCIPLINE_COLOR[attachmentSubject(attachment).discipline] ?? C.muted, flex: "none" }} />
-          <span style={{ fontSize: 11.5, color: C.text, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: 13, color: C.text, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {attachmentSubject(attachment).label}
           </span>
-          <span style={{ fontSize: 10.5, color: C.muted2, flex: "none" }}>
+          <span style={{ fontSize: 12, color: C.muted2, flex: "none" }}>
             {attachment.dayName} · {monthDay(attachment.date)} · {attachmentWhen(attachment)}
           </span>
           <span
             onClick={onClearAttachment}
             title="Detach"
-            style={{ cursor: "pointer", marginLeft: "auto", fontSize: 12, color: C.muted, lineHeight: 1, padding: fill ? 8 : 0, margin: fill ? "-8px -8px -8px auto" : undefined }}
+            style={{ cursor: "pointer", marginLeft: "auto", fontSize: 13, color: C.muted, lineHeight: 1, padding: fill ? 8 : 0, margin: fill ? "-8px -8px -8px auto" : undefined }}
           >
             ✕
           </span>
@@ -806,7 +810,7 @@ export function CoachChat({
                 ? "e.g. what should I do tomorrow? — or /help"
                 : "e.g. what should I eat before a half? — general questions only"
           }
-          style={{ flex: 1, minWidth: 0, background: C.bar, border: `1px solid ${C.cardBorder}`, borderRadius: 6, padding: fill ? "10px 12px" : "9px 12px", fontSize: 12.5, color: C.text, outline: "none", fontFamily: "inherit" }}
+          style={{ flex: 1, minWidth: 0, background: C.bar, border: `1px solid ${C.cardBorder}`, borderRadius: 6, padding: fill ? "10px 12px" : "9px 12px", fontSize: 13.5, color: C.text, outline: "none", fontFamily: "inherit" }}
         />
         {!fill && contextSwitch}
         {loading ? (
@@ -818,7 +822,7 @@ export function CoachChat({
             Stop
           </div>
         ) : (
-          <div onClick={() => ask(input)} style={{ ...BTN, background: C.form, color: "#fff" }}>
+          <div onClick={() => ask(input)} style={{ ...BTN, background: C.action, color: C.onAction }}>
             Send
           </div>
         )}

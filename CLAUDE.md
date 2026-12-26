@@ -206,6 +206,12 @@ coach proposes, creates or changes opens as the graphical workout modal and stay
 in the chat as a card with a Save to plan button, instead of being written out in
 text. See the decisions bullet below.
 
+Also built (2026-12-25): the **Timeline layout** -- on a desktop the dashboard is
+now four pages behind a side menu (Trends, Next week, Sports, Calendar) instead
+of one dense grid; Trends draws fitness, form, sessions, HRV, resting HR,
+run pace and VO2max on one shared time axis, and the coach chat is on Next week. New type and colours, and a light mode. See the decisions
+bullet below.
+
 ## Authoritative spec
 
 `assets/PRD.md` (Jymalaya AI Coach v1.1) — full architecture, data model, TSS/CTL/ATL/TSB
@@ -238,6 +244,9 @@ for a left-to-right gradient of swim -> bike -> run -> strength at 10% opacity
 (`C.form`/`C.fat`/`C.fit`/`C.strength` + `1a`; strength is a whitish teal since 2026-11-17), so each card sits on a wash of
 its own top-edge colour. Keep the stops in the cards' order.
 Row order lives in `frontend/src/App.tsx`.
+**Since 2026-12-25 the desktop no longer follows the handoff's single grid**: the
+panels are spread over four pages (see "Timeline layout" below), so the row-order
+notes above hold only within a page and on the phone.
 
 ## Finalized decisions
 
@@ -1313,6 +1322,56 @@ Row order lives in `frontend/src/App.tsx`.
   day in intervals.icu and on the watch, since nothing records what was sent. The
   athlete sends it again from the new day and removes the old entry there.
   `tests/test_plan_move_route.py` pins the route.
+- **Timeline layout (2026-12-25, the athlete's pick of three mockups)**: desktop
+  only; at 1000px and below the phone tabs stay, in the new colours and font.
+  Things easy to re-break:
+  (1) **Pages are the URL hash** (`src/pages.ts`): `#trends` (called Status
+  for its first day; facts, the timeline, Coming up; also the fallback for an
+  unknown hash), `#week` (Past Training over Predicted Week, the athlete's
+  ask), `#sports` (KPI tiles, disciplines, distributions),
+  `#calendar` (events, season plan, the month calendar, Training Days). `SideMenu.tsx` also opens
+  Settings and counts down to the primary event.
+  (2) **The coach chat shows on Next week only (2026-12-26, the athlete's
+  call) but stays mounted, hidden, on every page**, so changing page never drops a
+  conversation, an in-flight answer or an attachment. Ask coach from another page
+  opens Next week first and attaches after the page has changed (`pendingAsk` in
+  `App.tsx`): the chat scrolls to itself, which a hidden element cannot do.
+  (3) **On a desktop the timeline replaces** Training Load, Fatigue Zones, Load
+  Forecast and the HRV / resting HR cards; those components are still used on
+  the phone's Load tab. `buildTimeline` (`src/timeline.ts`) projects the plan
+  days with `step` from `forecast.ts`: today starts from the stored load and adds
+  only what is still planned today. Bands and zone names come from
+  `formZones.ts`. `charts/Timeline.tsx` reads one day at a time (hover, or the
+  slider for the keyboard), and the page title is that day.
+  Its VO2max track (2026-12-26) draws the same forward-filled series as the
+  phone's card, aligned from today backwards and never projected. Its Run pace track
+  (`weeklyRunPace`, 2026-12-26) is one dot per Monday-start week, the faster pace
+  higher, and a week with no run is skipped. Both cards (`LoadFocusRow`) left Sports
+  that day, the athlete's call; the phone's Trends tab keeps them.
+  (4) **Every `C.*` is a CSS variable** (`var(--c-*)`), with a DARK (default) and
+  a LIGHT palette in `theme.ts`, set on `<html>` by `applyTheme` before the first
+  render and stored in `tricoach.theme`; switched only in Settings -> Display. So never append hex alpha to a token
+  (`${C.x}55` is invalid CSS): use `alpha(color, percent)`. Never write a hex
+  colour in a component. A new token needs both palettes.
+  (5) **`C.action` is the UI accent** (buttons, switches, links) with
+  `C.onAction` for text on it. `C.form` now means swim and the Freshness band only.
+  (6) The font is Public Sans (2026-12-26, the athlete's pick; Google Fonts link in
+  `index.html`, family in `index.css`), no width axis, so no `fontStretch`; small text is 12px or more outside charts.
+- **Month calendar (2026-12-26, the athlete's ask)**: `MonthCalendar.tsx` over the
+  pure `src/monthCalendar.ts`, on the Calendar page and the phone's Load tab, above
+  Training Days. Frontend only. Things easy to re-break:
+  (1) Whole weeks from `settings.weekStart`: logged workouts filled in the sport's
+  colour, planned sessions dashed (today and later only), events on their date
+  (a calendar-only one says "not racing"). A click opens the usual modals.
+  (2) The Week column has TSS, hours, km and CTL / ATL / TSB: a past week's last
+  day, **today** in the current week, **projected** to the last plan day in a later
+  one, nothing beyond the plan. Load comes from `buildTimeline`, so it always
+  agrees with Trends. Planned sessions count in TSS and hours, not in km.
+  (3) The current month uses the data in hand (56 / 60 days); an older one fetches
+  `/metrics/load` and `/metrics/workouts` far enough back, dropped again on every
+  refresh. The month name is a dropdown (native select, grouped by year) from the
+  first stored day's month to the last plan day's or event's; Previous and Next
+  stop at the same ends.
 - **Phone layout (2026-12-21, the athlete's ask)**: one codebase, no separate
   app. `src/mobile.ts` holds the breakpoint (`MOBILE_MAX_WIDTH`, 1000px: phones
   either way round and tablets in portrait; the desktop grid needs far more),
@@ -1900,6 +1959,8 @@ data/analyses/<activity_id>.json  # cached workout analyses (gitignored)
 tests/                   # pytest; fakes only, no network/credentials
 frontend/                # React + Vite implementation of the Option A dashboard
                          # (src/mobile.ts + MobileShell in App.tsx: the phone layout)
+                         # (src/pages.ts + SideMenu / TrendsPage / charts/Timeline: the
+                         # desktop pages; src/theme.ts: both palettes)
 ```
 
 ## Build order (Phase 1 — see PRD §12) — all done

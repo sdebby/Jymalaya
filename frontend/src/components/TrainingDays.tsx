@@ -180,14 +180,14 @@ export function TrainingDays({
         <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
           <span style={{ width: 32, flex: "none" }} />
           {grid.monthLabels.map((m, i) => (
-            <span key={i} style={{ flex: 1, minWidth: 0, fontSize: 10, color: C.muted, textAlign: "left" }}>
+            <span key={i} style={{ flex: 1, minWidth: 0, fontSize: 12, color: C.muted, textAlign: "left" }}>
               {m}
             </span>
           ))}
         </div>
         {grid.rows.map((row, ri) => (
           <div key={ri} style={{ display: "flex", gap: 5, alignItems: "center" }}>
-            <span style={{ width: 32, flex: "none", fontSize: 10, color: C.muted, textAlign: "right" }}>
+            <span style={{ width: 32, flex: "none", fontSize: 12, color: C.muted, textAlign: "right" }}>
               {row.label}
             </span>
             {row.cells.map((c) => (

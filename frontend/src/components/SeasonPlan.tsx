@@ -61,7 +61,7 @@ export function SeasonPlan({
         <PanelHead title={<>Season plan{plan.event?.name && <span style={tagStyle}>{plan.event.name}</span>}</>} summary={done} fold={fold} />
         {!fold.collapsed && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 13px 13px" }}>
-            <span style={{ fontSize: 12, color: C.textSoft }}>{done}</span>
+            <span style={{ fontSize: 13, color: C.textSoft }}>{done}</span>
             <button onClick={() => onCreate()} style={primaryBtn}>Start a new plan</button>
           </div>
         )}
@@ -87,12 +87,12 @@ function PanelHead({ title, summary, actions, fold }: { title: React.ReactNode; 
         onClick={fold.toggle}
         aria-expanded={!fold.collapsed}
         title={fold.collapsed ? "Show the season plan" : "Hide the season plan"}
-        style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: 10, fontSize: 12, fontWeight: 500, color: C.textSoft, flex: "none" }}
+        style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: 10, fontSize: 13, fontWeight: 500, color: C.textSoft, flex: "none" }}
       >
         {title}
       </button>
       {fold.collapsed && summary && (
-        <span title={summary} style={{ flex: 1, minWidth: 0, fontSize: 11, color: C.muted3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <span title={summary} style={{ flex: 1, minWidth: 0, fontSize: 13, color: C.muted3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {summary}
         </span>
       )}
@@ -104,7 +104,7 @@ function PanelHead({ title, summary, actions, fold }: { title: React.ReactNode; 
           aria-expanded={!fold.collapsed}
           aria-label={fold.collapsed ? "Show the season plan" : "Hide the season plan"}
           title={fold.collapsed ? "Show" : "Hide"}
-          style={{ cursor: "pointer", width: 26, height: 24, padding: 0, borderRadius: 4, border: `1px solid ${C.cardBorder}`, background: C.inner, color: C.textSoft, fontSize: 9, lineHeight: 1 }}
+          style={{ cursor: "pointer", width: 26, height: 24, padding: 0, borderRadius: 4, border: `1px solid ${C.cardBorder}`, background: C.inner, color: C.textSoft, fontSize: 12, lineHeight: 1 }}
         >
           {fold.collapsed ? "▼" : "▲"}
         </button>
@@ -122,11 +122,11 @@ function HeadBtn({ children, onClick, active, danger, disabled }: { children: Re
       aria-pressed={active}
       style={{
         cursor: disabled ? "default" : "pointer",
-        fontSize: 11,
+        fontSize: 13,
         fontWeight: 600,
         padding: "4px 10px",
         borderRadius: 4,
-        border: `1px solid ${danger ? C.red : active ? C.form : C.cardBorder}`,
+        border: `1px solid ${danger ? C.red : active ? C.action : C.cardBorder}`,
         background: active ? C.inner2 : C.inner,
         color: danger ? C.red : C.textSoft,
         opacity: disabled ? 0.5 : 1,
@@ -171,13 +171,13 @@ function OptionCard({ title, body, action, note, onClick }: { title: string; bod
   return (
     <div style={{ background: C.inner, border: `1px solid ${C.cardBorder}`, borderRadius: 3, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8, opacity: action ? 1 : 0.7 }}>
       <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{title}</span>
-      <span style={{ fontSize: 11.5, color: C.muted3, lineHeight: 1.45, flex: 1 }}>{body}</span>
+      <span style={{ fontSize: 13, color: C.muted3, lineHeight: 1.45, flex: 1 }}>{body}</span>
       {action && (
         <button onClick={onClick} style={{ ...primaryBtn, alignSelf: "flex-start" }}>
           {action}
         </button>
       )}
-      {note && <span style={{ fontSize: 10, letterSpacing: ".06em", textTransform: "uppercase", color: C.muted }}>{note}</span>}
+      {note && <span style={{ fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: C.muted }}>{note}</span>}
     </div>
   );
 }
@@ -248,7 +248,7 @@ function ActivePlan({
   const actions = (
     <>
       {plan.mode === "event" && (
-        <span style={{ fontSize: 10, color: C.textChip, marginRight: 4 }}>
+        <span style={{ fontSize: 12, color: C.textChip, marginRight: 4 }}>
           {remaining} week{remaining === 1 ? "" : "s"} left
         </span>
       )}
@@ -260,7 +260,7 @@ function ActivePlan({
       <HeadBtn onClick={() => onCreate(plan.event ? { eventId: plan.event.event_id } : { mode: "fitness" })}>New plan</HeadBtn>
       {confirmCancel ? (
         <>
-          <span style={{ fontSize: 11, color: C.textChip }}>Cancel the plan?</span>
+          <span style={{ fontSize: 13, color: C.textChip }}>Cancel the plan?</span>
           <HeadBtn danger disabled={busy} onClick={cancelPlan}>Yes, cancel</HeadBtn>
           <HeadBtn disabled={busy} onClick={() => setConfirmCancel(false)}>Keep it</HeadBtn>
         </>
@@ -275,10 +275,10 @@ function ActivePlan({
       <PanelHead title={title} summary={plan.summary.line2} actions={actions} fold={fold} />
       {!fold.collapsed && (
       <>
-      {error && <div style={{ padding: "6px 13px 0", fontSize: 11, color: C.red }}>{error}</div>}
+      {error && <div style={{ padding: "6px 13px 0", fontSize: 13, color: C.red }}>{error}</div>}
       {plan.status === "event_missing" && (
-        <div style={{ margin: "8px 13px 0", padding: "9px 12px", background: "#2a2214", border: `1px solid ${C.cardBorder}`, borderRadius: 3, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 12, color: C.textSoft, flex: 1 }}>
+        <div style={{ margin: "8px 13px 0", padding: "9px 12px", background: C.warnBg, border: `1px solid ${C.cardBorder}`, borderRadius: 3, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 13, color: C.textSoft, flex: 1 }}>
             {plan.event?.name ?? "Your event"} was removed, or you are no longer racing it. The plan is kept as it was: plan another event, or cancel this one.
           </span>
           <button onClick={() => onCreate({ mode: "fitness", convert: true })} style={primaryBtn}>Convert to a fitness plan</button>
@@ -315,7 +315,7 @@ function ActivePlan({
         <SummaryLine text={plan.summary.line2} color={C.text} />
       </div>
       {plan.mode === "event" && active && <SubEventsRow plan={plan} events={events} onChanged={onChanged} />}
-      <div style={{ padding: "4px 13px 10px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, fontSize: 10, color: C.muted3 }}>
+      <div style={{ padding: "4px 13px 10px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, fontSize: 12, color: C.muted3 }}>
         {plan.mode === "fitness" && (
           <>
             <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
@@ -478,16 +478,16 @@ function WeekPanel({
   return (
     <div style={{ margin: "4px 13px 6px", background: C.inner, border: `1px solid ${C.cardBorder}`, borderRadius: 3, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600, color: C.text }}>
+        <span style={{ fontSize: 13.5, fontWeight: 600, color: C.text }}>
           Week {week.index}, {dayMon(week.week_start)} to {end.getDate()} {MONTHS[end.getMonth()]}
         </span>
-        <span style={{ fontSize: 11, color: C.textChip }}>
+        <span style={{ fontSize: 13, color: C.textChip }}>
           {week.phase.charAt(0).toUpperCase() + week.phase.slice(1)} phase, {KIND_LABEL[week.kind] ?? week.kind}
         </span>
         {week.pinned && <span style={tagStyle}>Pinned{week.pin_note ? `: ${week.pin_note}` : ""}</span>}
         <span onClick={onClose} title="Close (Esc)" style={{ marginLeft: "auto", cursor: "pointer", fontSize: 13, color: C.muted, lineHeight: 1 }}>✕</span>
       </div>
-      <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 11.5, color: C.textSoft }}>
+      <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 13, color: C.textSoft }}>
         <span>Target {Math.round(week.target_tss)} TSS / {week.target_hours.toFixed(1)} h</span>
         {week.actual_tss != null && (
           <span>
@@ -498,7 +498,7 @@ function WeekPanel({
         {week.focus && <span style={{ color: C.muted3 }}>{week.focus}</span>}
       </div>
       {week.split && week.discipline_tss && (
-        <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 11.5, color: C.textSoft }}>
+        <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 13, color: C.textSoft }}>
           {SPLIT_DISCIPLINES.map((d) => {
             const done = week.actual_by_discipline?.[d];
             return (
@@ -526,7 +526,7 @@ function WeekPanel({
           {week.split_source === "user" && (
             <SmallBtn disabled={busy} onClick={() => saveSplit("reset_split")}>Use the table</SmallBtn>
           )}
-          <span style={{ fontSize: 10.5, color: C.muted2 }}>
+          <span style={{ fontSize: 12, color: C.muted2 }}>
             {week.split_source === "user" ? "Set by hand: kept when the plan changes." : "From the plan's table for this phase."}
           </span>
         </div>
@@ -572,13 +572,13 @@ function WeekPanel({
             onChange={(e) => setNote(e.target.value)}
             style={{ ...smallInput, width: "100%", maxWidth: 520 }}
           />
-          <span style={{ fontSize: 10.5, color: C.muted2 }}>
+          <span style={{ fontSize: 12, color: C.muted2 }}>
             A change pins the week: syncs will not move it, and the weeks after it re-flow. The 7-day plan follows at the next Sync or Re-sync plan.
           </span>
         </>
       ) : (
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <span style={{ fontSize: 11, color: C.muted3 }}>
+          <span style={{ fontSize: 13, color: C.muted3 }}>
             {past
               ? "This week is over."
               : taper
@@ -589,11 +589,11 @@ function WeekPanel({
         </div>
       )}
       {warnings.map((w) => (
-        <span key={w} style={{ fontSize: 11, color: C.fat }}>
+        <span key={w} style={{ fontSize: 13, color: C.fat }}>
           {w}
         </span>
       ))}
-      {error && <span style={{ fontSize: 11, color: C.red }}>{error}</span>}
+      {error && <span style={{ fontSize: 13, color: C.red }}>{error}</span>}
     </div>
   );
 }
@@ -656,12 +656,12 @@ function SettingsRow({ plan, onDone, onChanged }: { plan: SeasonPlanT; onDone: (
 
   return (
     <div style={{ margin: "8px 13px 0", background: C.inner, border: `1px solid ${C.cardBorder}`, borderRadius: 3, padding: "10px 12px", display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: C.textChip }}>
+      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: C.textChip }}>
         Weekly hours available
         <input type="number" min={1} max={40} step={0.5} value={hours} placeholder="no limit" onChange={(e) => setHours(e.target.value)} style={{ ...smallInput, width: 80 }} />
       </label>
       {fitness ? (
-        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: C.textChip }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: C.textChip }}>
           Focus
           {(["triathlon", "run", "bike", "swim"] as const).map((f) => (
             <SmallBtn key={f} active={focus === f} onClick={() => setFocus(f)}>
@@ -670,7 +670,7 @@ function SettingsRow({ plan, onDone, onChanged }: { plan: SeasonPlanT; onDone: (
           ))}
         </span>
       ) : (
-        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: C.textChip }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: C.textChip }}>
           Build-up pace
           {RAMP_LABELS.map((r) => (
             <SmallBtn key={r.v} active={ramp === r.v} onClick={() => setRamp(r.v)}>
@@ -680,14 +680,14 @@ function SettingsRow({ plan, onDone, onChanged }: { plan: SeasonPlanT; onDone: (
         </span>
       )}
       {plan.instructions_view?.used && (
-        <span style={{ width: "100%", fontSize: 10.5, color: C.muted2 }}>
+        <span style={{ width: "100%", fontSize: 12, color: C.muted2 }}>
           From your coach instructions: {plan.instructions_view.summary || "nothing changes the season plan"}
           {fromInstr.length > 0 && ` (${fromInstr.join(", ")})`}. Saving new instructions in Settings updates the plan from next week; a value you set here stays yours.
         </span>
       )}
       {hasSplit && (
         <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 6 }}>
-          <span style={{ fontSize: 11, color: C.textChip }}>Swim / bike / run split of each week's TSS</span>
+          <span style={{ fontSize: 13, color: C.textChip }}>Swim / bike / run split of each week's TSS</span>
           <SplitTable rows={table} drafts={splitDrafts} onChange={setSplitDrafts} inputStyle={smallInput} />
         </div>
       )}
@@ -697,7 +697,7 @@ function SettingsRow({ plan, onDone, onChanged }: { plan: SeasonPlanT; onDone: (
           {busy ? "Saving..." : "Save"}
         </SmallBtn>
       </span>
-      <span style={{ width: "100%", fontSize: 10.5, color: invalid || error ? C.red : C.muted2 }}>
+      <span style={{ width: "100%", fontSize: 12, color: invalid || error ? C.red : C.muted2 }}>
         {error ??
           (badHours
             ? "Hours must be between 0 and 40."
@@ -720,13 +720,13 @@ function SmallBtn({ children, onClick, disabled, active, primary }: { children: 
       aria-pressed={active}
       style={{
         cursor: disabled ? "default" : "pointer",
-        fontSize: 11,
+        fontSize: 13,
         fontWeight: 600,
         padding: "5px 10px",
         borderRadius: 4,
-        border: `1px solid ${active ? C.form : C.cardBorder}`,
-        background: primary ? C.form : active ? C.inner2 : C.card,
-        color: primary ? "#fff" : C.textSoft,
+        border: `1px solid ${active ? C.action : C.cardBorder}`,
+        background: primary ? C.action : active ? C.inner2 : C.card,
+        color: primary ? C.onAction : C.textSoft,
         opacity: disabled ? 0.5 : 1,
       }}
     >
@@ -740,7 +740,7 @@ const smallInput: React.CSSProperties = {
   border: `1px solid ${C.cardBorder}`,
   borderRadius: 4,
   padding: "5px 8px",
-  fontSize: 11.5,
+  fontSize: 13,
   color: C.text,
   outline: "none",
 };
@@ -776,8 +776,8 @@ function SubEventsRow({ plan, events, onChanged }: { plan: SeasonPlanT; events: 
   }
 
   return (
-    <div style={{ padding: "2px 13px 4px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: 11, color: C.textChip }}>
-      <span style={{ fontSize: 10, letterSpacing: ".06em", textTransform: "uppercase", color: C.muted3 }}>Sub events</span>
+    <div style={{ padding: "2px 13px 4px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, fontSize: 13, color: C.textChip }}>
+      <span style={{ fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: C.muted3 }}>Sub events</span>
       {subs.length === 0 && <span style={{ color: C.muted3 }}>None</span>}
       {subs.map((s) => (
         <span key={s.event_id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -802,7 +802,7 @@ function SubEventsRow({ plan, events, onChanged }: { plan: SeasonPlanT; events: 
 
 function SummaryLine({ text, color }: { text: string; color: string }) {
   return (
-    <div title={text} style={{ fontSize: 12, color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.45 }}>
+    <div title={text} style={{ fontSize: 13, color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.45 }}>
       {text}
     </div>
   );
@@ -813,7 +813,7 @@ function ChangesList({ plan }: { plan: SeasonPlanT }) {
   return (
     <div style={{ margin: "8px 13px 0", background: C.inner, border: `1px solid ${C.cardBorder}`, borderRadius: 3, padding: "6px 10px", display: "flex", flexDirection: "column", gap: 4, maxHeight: 140, overflowY: "auto" }}>
       {revisions.map((r, i) => (
-        <div key={i} style={{ display: "flex", gap: 12, fontSize: 11, color: C.textChip }}>
+        <div key={i} style={{ display: "flex", gap: 12, fontSize: 13, color: C.textChip }}>
           <span style={{ color: C.muted, minWidth: 48 }}>{dayMon(r.at.slice(0, 10))}</span>
           <span style={{ color: C.muted2, minWidth: 64 }}>{r.week_start ? `wk ${dayMon(r.week_start)}` : "plan"}</span>
           {r.from != null && r.to != null && (
@@ -833,7 +833,7 @@ function LinkBtn({ children, onClick, active, danger, disabled }: { children: Re
     <button
       onClick={onClick}
       disabled={disabled}
-      style={{ background: "none", border: "none", padding: 0, fontSize: 10, cursor: disabled ? "default" : "pointer", color: danger ? C.red : active ? C.text : C.muted3, textDecoration: active ? "underline" : "none", textUnderlineOffset: 3 }}
+      style={{ background: "none", border: "none", padding: 0, fontSize: 12, cursor: disabled ? "default" : "pointer", color: danger ? C.red : active ? C.text : C.muted3, textDecoration: active ? "underline" : "none", textUnderlineOffset: 3 }}
     >
       {children}
     </button>
@@ -842,17 +842,17 @@ function LinkBtn({ children, onClick, active, danger, disabled }: { children: Re
 
 const primaryBtn: React.CSSProperties = {
   cursor: "pointer",
-  fontSize: 12,
+  fontSize: 13,
   fontWeight: 600,
   padding: "7px 14px",
   borderRadius: 6,
   border: "none",
-  background: C.form,
-  color: "#fff",
+  background: C.action,
+  color: C.onAction,
 };
 
 const tagStyle: React.CSSProperties = {
-  fontSize: 10,
+  fontSize: 12,
   fontWeight: 500,
   color: C.textChip,
   background: C.inner2,
@@ -862,7 +862,7 @@ const tagStyle: React.CSSProperties = {
 };
 
 const badgeStyle: React.CSSProperties = {
-  fontSize: 10,
+  fontSize: 12,
   color: C.textChip,
   background: C.inner2,
   border: `1px solid ${C.cardBorder}`,

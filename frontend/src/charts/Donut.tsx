@@ -80,7 +80,7 @@ export function Donut({ items }: { items: DonutItem[] }) {
             <path key={i} d={sector(cx, cy, R, r, arc.start, arc.end)} stroke={C.card} strokeWidth={1.5} {...common} />
           );
         })}
-        <text x={cx} y={cy - 1} textAnchor="middle" fontSize={23} fontWeight={700} fill="#fff">
+        <text x={cx} y={cy - 1} textAnchor="middle" fontSize={23} fontWeight={700} fill={C.text}>
           {activeItem.pct}%
         </text>
         <text x={cx} y={cy + 15} textAnchor="middle" fontSize={10} fill={C.muted}>
@@ -104,8 +104,8 @@ export function Donut({ items }: { items: DonutItem[] }) {
             }}
           >
             <span style={{ width: 9, height: 9, borderRadius: 2, background: it.color, flex: "0 0 auto" }} />
-            <span style={{ fontSize: 11, color: C.textChip, flex: 1 }}>{it.label}</span>
-            <span style={{ fontSize: 11, fontWeight: 600, color: C.text }}>{it.pct}%</span>
+            <span style={{ fontSize: 13, color: C.textChip, flex: 1 }}>{it.label}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: C.text }}>{it.pct}%</span>
           </div>
         ))}
       </div>

@@ -44,7 +44,7 @@ export function MfaModal({ onDismiss }: { onDismiss: () => void }) {
         </div>
 
         <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12 }}>
-          <span style={{ fontSize: 12.5, color: C.textChip, lineHeight: 1.5 }}>
+          <span style={{ fontSize: 13.5, color: C.textChip, lineHeight: 1.5 }}>
             Garmin needs to verify this login. A <b>6-digit code</b> was just emailed to your
             Garmin account address — enter it below. The sync is paused and times out after
             ~5 minutes.
@@ -73,17 +73,17 @@ export function MfaModal({ onDismiss }: { onDismiss: () => void }) {
             }}
           />
           {sent && (
-            <span style={{ fontSize: 12, color: C.fit }}>
+            <span style={{ fontSize: 13, color: C.fit }}>
               Code sent — completing the Garmin login and continuing the sync…
             </span>
           )}
-          {error && <span style={{ fontSize: 11.5, color: C.red }}>{error}</span>}
+          {error && <span style={{ fontSize: 13, color: C.red }}>{error}</span>}
         </div>
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, padding: "12px 18px", borderTop: `1px solid ${C.border}`, background: C.bar }}>
           <button
             onClick={onDismiss}
-            style={{ cursor: "pointer", fontSize: 12.5, fontWeight: 600, padding: "9px 16px", borderRadius: 6, border: `1px solid ${C.cardBorder}`, background: "transparent", color: C.textChip }}
+            style={{ cursor: "pointer", fontSize: 13.5, fontWeight: 600, padding: "9px 16px", borderRadius: 6, border: `1px solid ${C.cardBorder}`, background: "transparent", color: C.textChip }}
           >
             Cancel
           </button>
@@ -92,13 +92,13 @@ export function MfaModal({ onDismiss }: { onDismiss: () => void }) {
             disabled={busy || sent}
             style={{
               cursor: busy || sent ? "default" : "pointer",
-              fontSize: 12.5,
+              fontSize: 13.5,
               fontWeight: 600,
               padding: "9px 16px",
               borderRadius: 6,
               border: "none",
-              background: C.form,
-              color: "#fff",
+              background: C.action,
+              color: C.onAction,
               opacity: busy || sent ? 0.7 : 1,
             }}
           >

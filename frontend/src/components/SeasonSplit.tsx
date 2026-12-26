@@ -66,9 +66,9 @@ export function SplitInputs({
   const sum = draftSum(value);
   return (
     <span style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-      {label && <span style={{ fontSize: 11.5, color: labelColor, minWidth: 92 }}>{label}</span>}
+      {label && <span style={{ fontSize: 13, color: labelColor, minWidth: 92 }}>{label}</span>}
       {SPLIT_DISCIPLINES.map((d) => (
-        <label key={d} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11.5, color: labelColor }}>
+        <label key={d} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 13, color: labelColor }}>
           <span style={{ width: 8, height: 8, borderRadius: 2, background: DISCIPLINE_COLOR[d], flex: "none" }} />
           {d.charAt(0).toUpperCase() + d.slice(1)}
           <input
@@ -84,7 +84,7 @@ export function SplitInputs({
           %
         </label>
       ))}
-      <span style={{ fontSize: 11, color: sum === 100 ? C.muted3 : C.red }}>= {sum}%</span>
+      <span style={{ fontSize: 13, color: sum === 100 ? C.muted3 : C.red }}>= {sum}%</span>
     </span>
   );
 }

@@ -43,7 +43,7 @@ export function CoachWorkoutCard({
     s.duration_min != null && `${s.duration_min} min`,
     s.estimated_tss != null && `${Math.round(s.estimated_tss)} TSS`,
   ].filter(Boolean);
-  const button: React.CSSProperties = { cursor: "pointer", borderRadius: 6, padding: fill ? "9px 14px" : "6px 12px", fontSize: fill ? 13 : 11.5, fontWeight: 600, fontFamily: "inherit", whiteSpace: "nowrap" };
+  const button: React.CSSProperties = { cursor: "pointer", borderRadius: 6, padding: fill ? "9px 14px" : "6px 12px", fontSize: fill ? 13 : 13, fontWeight: 600, fontFamily: "inherit", whiteSpace: "nowrap" };
 
   return (
     <div
@@ -52,7 +52,7 @@ export function CoachWorkoutCard({
       <div onClick={onOpen} title="Open the workout" style={{ cursor: "pointer", display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <span style={{ fontSize: 13.5, fontWeight: 700, color: C.white }}>{s.title || `${cap(s.discipline)} session`}</span>
-          <span style={{ fontSize: 11.5, color: C.mutedBright2 }}>{facts.join(" · ")}</span>
+          <span style={{ fontSize: 13, color: C.mutedBright2 }}>{facts.join(" · ")}</span>
         </div>
         {s.structure?.some((x) => (x.duration_min ?? 0) > 0) && (
           <WorkoutGraph discipline={s.discipline} segments={s.structure} profile={profile} h={110} />
@@ -60,16 +60,16 @@ export function CoachWorkoutCard({
       </div>
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         {state === "open" && (
-          <button onClick={onSave} disabled={saving} style={{ ...button, background: C.form, border: `1px solid ${C.form}`, color: "#fff", opacity: saving ? 0.7 : 1 }}>
+          <button onClick={onSave} disabled={saving} style={{ ...button, background: C.action, border: `1px solid ${C.action}`, color: C.onAction, opacity: saving ? 0.7 : 1 }}>
             {saving ? "Saving…" : "Save to plan"}
           </button>
         )}
         <button onClick={onOpen} style={{ ...button, background: "transparent", border: `1px solid ${C.modalControlBorder}`, color: C.textChip }}>
           Open workout
         </button>
-        <span style={{ marginLeft: "auto", fontSize: 10.5, color: state === "saved" ? C.fit : C.muted2 }}>{COACH_WORKOUT_STATE_TEXT[state]}</span>
+        <span style={{ marginLeft: "auto", fontSize: 12, color: state === "saved" ? C.fit : C.muted2 }}>{COACH_WORKOUT_STATE_TEXT[state]}</span>
       </div>
-      {error && <span style={{ fontSize: 11.5, color: C.red }}>Save failed: {error}</span>}
+      {error && <span style={{ fontSize: 13, color: C.red }}>Save failed: {error}</span>}
     </div>
   );
 }

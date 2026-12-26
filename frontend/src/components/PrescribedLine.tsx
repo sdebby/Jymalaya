@@ -51,7 +51,7 @@ export function PrescribedLine({ activityId, onRelinked }: { activityId: string;
 
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13, color: C.mutedBright2 }}>
-      <span style={{ fontSize: 10, letterSpacing: ".06em", textTransform: "uppercase", color: C.mutedBright }}>Prescribed</span>
+      <span style={{ fontSize: 12, letterSpacing: ".06em", textTransform: "uppercase", color: C.mutedBright }}>Prescribed</span>
       {m ? (
         <span>
           <strong style={{ color: C.white }}>{m.session.title || m.session.discipline}</strong>
@@ -74,12 +74,12 @@ export function PrescribedLine({ activityId, onRelinked }: { activityId: string;
         title="Change which planned session this workout counts as"
         style={{
           marginLeft: "auto",
-          background: "#181b1f",
+          background: C.card,
           color: C.text,
           border: `1px solid ${C.cardBorder}`,
           borderRadius: 4,
           padding: "4px 8px",
-          fontSize: 11.5,
+          fontSize: 13,
           fontWeight: 600,
           outline: "none",
           cursor: saving ? "default" : "pointer",
@@ -98,7 +98,7 @@ export function PrescribedLine({ activityId, onRelinked }: { activityId: string;
         ))}
         <option value="none">Not a planned session</option>
       </select>
-      {error && <span style={{ flexBasis: "100%", color: C.red, fontSize: 12 }}>Change failed: {error}</span>}
+      {error && <span style={{ flexBasis: "100%", color: C.red, fontSize: 13 }}>Change failed: {error}</span>}
     </div>
   );
 }

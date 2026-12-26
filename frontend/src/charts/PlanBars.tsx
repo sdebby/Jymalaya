@@ -188,7 +188,7 @@ export function PlanBars({ weeks, mode, h = 200, showCtl = false, revisions = []
     const y = yAt(v);
     grid.push(
       <line key={`g${v}`} x1={padL} x2={w - padR} y1={y} y2={y} stroke={C.gridline} />,
-      <text key={`gt${v}`} x={padL - 6} y={y + 3} fontSize={9} fill={C.muted} textAnchor="end">
+      <text key={`gt${v}`} x={padL - 6} y={y + 3} fontSize={10.5} fill={C.muted} textAnchor="end">
         {Math.round(v)}
       </text>,
     );
@@ -205,7 +205,7 @@ export function PlanBars({ weeks, mode, h = 200, showCtl = false, revisions = []
       <g pointerEvents="none">
         <rect x={bx} y={padT} width={boxW} height={boxH} rx={4} fill={C.bar} stroke={C.cardBorder} />
         {lines.map((l, k) => (
-          <text key={k} x={bx + 8} y={padT + 14 + k * 12} fontSize={9} fontWeight={k === 0 ? 700 : 400} fill={k === 0 ? C.text : C.textChip}>
+          <text key={k} x={bx + 8} y={padT + 14 + k * 12} fontSize={10.5} fontWeight={k === 0 ? 700 : 400} fill={k === 0 ? C.text : C.textChip}>
             {l}
           </text>
         ))}
@@ -282,13 +282,13 @@ export function PlanBars({ weeks, mode, h = 200, showCtl = false, revisions = []
               {revised.has(wk.week_start) && <circle cx={cx(i) + bw / 2 - 2} cy={yT - 5} r={2} fill={C.text} />}
               {fatigued.has(wk.week_start) && <rect x={cx(i) - 4} y={padT + ih + 1} width={8} height={2.5} rx={1} fill={C.fat} />}
               {(wk.kind === "race" || wk.sub_event?.role === "race") && (
-                <text x={cx(i)} y={yT - (wk.pinned ? 9 : 4)} fontSize={8} fontWeight={700} fill={wk.kind === "race" ? C.textSoft : C.muted3} textAnchor="middle" letterSpacing=".06em">
+                <text x={cx(i)} y={yT - (wk.pinned ? 9 : 4)} fontSize={10.5} fontWeight={700} fill={wk.kind === "race" ? C.textSoft : C.muted3} textAnchor="middle" letterSpacing=".06em">
                   {wk.kind === "race" ? "RACE" : "SUB"}
                 </text>
               )}
               </g>
               {(i % labelEvery === 0 || i === current) && (
-                <text x={cx(i)} y={padT + ih + 12} fontSize={9} fill={i === current ? C.text : C.muted} fontWeight={i === current ? 700 : 400} textAnchor="middle">
+                <text x={cx(i)} y={padT + ih + 12} fontSize={10.5} fill={i === current ? C.text : C.muted} fontWeight={i === current ? 700 : 400} textAnchor="middle">
                   {dayMon(wk.week_start)}
                 </text>
               )}
@@ -310,7 +310,7 @@ export function PlanBars({ weeks, mode, h = 200, showCtl = false, revisions = []
               <g key={`b${r.from}`} pointerEvents="none">
                 <line x1={x1} x2={x2} y1={y} y2={y} stroke={PHASE_ACCENT[r.phase] ?? C.muted} strokeWidth={3} strokeLinecap="round" />
                 {x2 - x1 > label.length * 5.6 && (
-                  <text x={(x1 + x2) / 2} y={y + 11} fontSize={8} fontWeight={700} fill={PHASE_ACCENT[r.phase] ?? C.muted3} textAnchor="middle" letterSpacing=".06em">
+                  <text x={(x1 + x2) / 2} y={y + 11} fontSize={10.5} fontWeight={700} fill={PHASE_ACCENT[r.phase] ?? C.muted3} textAnchor="middle" letterSpacing=".06em">
                     {label}
                   </text>
                 )}
@@ -322,7 +322,7 @@ export function PlanBars({ weeks, mode, h = 200, showCtl = false, revisions = []
           <g pointerEvents="none">
             <polyline points={weeks.map((_, i) => `${cx(i).toFixed(1)},${ctlY(ctls[i]).toFixed(1)}`).join(" ")} fill="none" stroke={C.ctl} strokeWidth={1.5} />
             {[0.5, 1].map((f) => (
-              <text key={f} x={w - padR + 4} y={ctlY((ctlMax / 1.1) * f) + 3} fontSize={9} fill={C.ctl}>
+              <text key={f} x={w - padR + 4} y={ctlY((ctlMax / 1.1) * f) + 3} fontSize={10.5} fill={C.ctl}>
                 {Math.round((ctlMax / 1.1) * f)}
               </text>
             ))}
@@ -336,7 +336,7 @@ export function PlanBars({ weeks, mode, h = 200, showCtl = false, revisions = []
               return (
                 <g key={d}>
                   <rect x={x0} y={3} width={7} height={7} rx={1} fill={DISCIPLINE_COLOR[d]} />
-                  <text x={x0 + 10} y={10} fontSize={9} fill={C.textChip}>
+                  <text x={x0 + 10} y={10} fontSize={10.5} fill={C.textChip}>
                     {cap(d)}
                   </text>
                 </g>

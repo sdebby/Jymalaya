@@ -16,7 +16,7 @@ export function Field({
 }) {
   return (
     <label style={{ display: "flex", flexDirection: "column", gap }}>
-      <span style={{ fontSize: 12, fontWeight: 600, color: C.modalLabel }}>{label}</span>
+      <span style={{ fontSize: 13, fontWeight: 600, color: C.modalLabel }}>{label}</span>
       {children}
     </label>
   );
@@ -44,7 +44,7 @@ export function ToggleButton({
   color?: string;
   disabled?: boolean;
 }) {
-  const fill = color ?? C.form;
+  const fill = color ?? C.action;
   return (
     <button
       onClick={disabled ? undefined : onClick}
@@ -58,7 +58,7 @@ export function ToggleButton({
         borderRadius: 8,
         fontSize,
         fontWeight: 600,
-        color: active ? "#fff" : C.modalLabel,
+        color: active ? C.onAction : C.modalLabel,
         background: active ? fill : C.modalInner,
         border: `1px solid ${active ? fill : C.modalControlBorder}`,
       }}
@@ -71,7 +71,7 @@ export function ToggleButton({
 // Secondary copy under a control.
 export function Hint({ children, color }: { children: React.ReactNode; color?: string }) {
   return (
-    <span style={{ fontSize: 12, color: color ?? C.mutedBright, lineHeight: 1.5 }}>{children}</span>
+    <span style={{ fontSize: 13, color: color ?? C.mutedBright, lineHeight: 1.5 }}>{children}</span>
   );
 }
 

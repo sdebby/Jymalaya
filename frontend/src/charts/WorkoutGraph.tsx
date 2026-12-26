@@ -91,7 +91,7 @@ export function WorkoutGraph({
           </span>
         )}
         {threshold && (
-          <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: ".03em", textTransform: "uppercase", color: C.mutedBright, flex: "none" }}>
+          <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: ".03em", textTransform: "uppercase", color: C.mutedBright, flex: "none" }}>
             % of {threshold}
           </span>
         )}
@@ -106,11 +106,11 @@ export function WorkoutGraph({
                 x2={w - padR}
                 y1={yAt(p)}
                 y2={yAt(p)}
-                stroke="#fff"
+                stroke={C.text}
                 strokeOpacity={p === 100 ? 0.18 : 0.05}
                 strokeDasharray={p === 100 ? "3 3" : undefined}
               />
-              <text x={padL - 6} y={yAt(p) + 3} fontSize={9} fill={C.muted} textAnchor="end">
+              <text x={padL - 6} y={yAt(p) + 3} fontSize={10.5} fill={C.muted} textAnchor="end">
                 {p === 100 && threshold ? threshold : `${p}%`}
               </text>
             </g>
@@ -150,7 +150,7 @@ export function WorkoutGraph({
               key={`t${t}`}
               x={xAt(t)}
               y={h - 6}
-              fontSize={9}
+              fontSize={10.5}
               fill={C.muted}
               textAnchor={t === 0 ? "start" : xAt(t) > w - padR - 16 ? "end" : "middle"}
             >

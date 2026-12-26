@@ -6,16 +6,24 @@ body {
   margin: 0;
 }
 body {
-  background: #070809;
-  font-family: Inter, system-ui, sans-serif;
+  background: var(--c-pageBg);
+  color: var(--c-text);
+  font-family: "Public Sans", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+/* Form controls do not inherit the page font on their own. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2c3235;
+  background: var(--c-cardBorder);
   border-radius: 6px;
 }
 ::-webkit-scrollbar-track {
@@ -50,23 +58,23 @@ body {
   height: 18px;
   margin-top: -6px;
   border-radius: 50%;
-  background: var(--thumb, #5794f2);
-  border: 2px solid #14161b;
+  background: var(--thumb, var(--c-action));
+  border: 2px solid var(--c-modalPanel);
   cursor: pointer;
 }
 .activity-slider::-moz-range-thumb {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--thumb, #5794f2);
-  border: 2px solid #14161b;
+  background: var(--thumb, var(--c-action));
+  border: 2px solid var(--c-modalPanel);
   cursor: pointer;
 }
 
 /* Participation switch (Manage events footer). Colours and the knob are inline;
    only the keyboard focus ring needs a pseudo-class. */
 .participation-switch:focus-visible {
-  outline: 2px solid #5794f2;
+  outline: 2px solid var(--c-action);
   outline-offset: 2px;
 }
 
@@ -168,7 +176,7 @@ body.session-dragging [data-plan-refused="true"] * {
 @keyframes plan-session-settle {
   0% {
     transform: scale(1.04);
-    box-shadow: 0 0 0 2px var(--settle-color, #5794f2);
+    box-shadow: 0 0 0 2px var(--settle-color, var(--c-action));
   }
   55% {
     transform: scale(0.985);
@@ -194,7 +202,7 @@ body.session-dragging [data-plan-refused="true"] * {
   1% {
     opacity: 1;
     transform: scale(1.02);
-    box-shadow: 0 0 0 2px var(--settle-color, #5794f2);
+    box-shadow: 0 0 0 2px var(--settle-color, var(--c-action));
   }
   55% {
     transform: scale(0.995);
@@ -241,13 +249,13 @@ body.session-dragging [data-plan-refused="true"] * {
   margin: 8px 0 4px;
 }
 .coach-md code {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--c-inner);
   padding: 1px 5px;
   border-radius: 3px;
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 .coach-md pre {
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--c-inner);
   padding: 8px 10px;
   border-radius: 5px;
   overflow-x: auto;
@@ -258,13 +266,13 @@ body.session-dragging [data-plan-refused="true"] * {
   padding: 0;
 }
 .coach-md a {
-  color: #5794f2;
+  color: var(--c-action);
 }
 .coach-md blockquote {
   margin: 6px 0;
   padding-left: 10px;
-  border-left: 3px solid #2c3235;
-  color: #9aa0a6;
+  border-left: 3px solid var(--c-cardBorder);
+  color: var(--c-muted2);
 }
 .coach-md table {
   border-collapse: collapse;
@@ -272,7 +280,7 @@ body.session-dragging [data-plan-refused="true"] * {
 }
 .coach-md th,
 .coach-md td {
-  border: 1px solid #2c3235;
+  border: 1px solid var(--c-cardBorder);
   padding: 3px 8px;
   font-size: 11.5px;
 }
@@ -280,7 +288,7 @@ body.session-dragging [data-plan-refused="true"] * {
 /* Season plan bars: the chart takes keyboard focus as one group (arrow keys
    move the highlighted week), so the ring goes on the whole chart. */
 .plan-bars:focus-visible {
-  outline: 2px solid #5794f2;
+  outline: 2px solid var(--c-action);
   outline-offset: 2px;
   border-radius: 3px;
 }
@@ -298,7 +306,7 @@ body.session-dragging [data-plan-refused="true"] * {
     -webkit-text-size-adjust: 100%;
   }
   body {
-    background: #0b0c10;
+    background: var(--c-pageBg);
     overscroll-behavior-y: none;
   }
   /* No zoom-on-focus in iOS Safari: it zooms into any field under 16px. */
@@ -392,7 +400,7 @@ body.session-dragging [data-plan-refused="true"] * {
     border-right: none !important;
     padding-right: 0 !important;
     padding-bottom: 12px;
-    border-bottom: 1px solid #1f2227;
+    border-bottom: 1px solid var(--c-border);
   }
 }
 @media (max-width: 1000px) {
@@ -410,7 +418,7 @@ body.session-dragging [data-plan-refused="true"] * {
     overflow-x: auto !important;
     overflow-y: hidden !important;
     border-right: none !important;
-    border-bottom: 1px solid #1f2227;
+    border-bottom: 1px solid var(--c-border);
     scrollbar-width: none;
   }
   .m-event-list::-webkit-scrollbar {
@@ -429,4 +437,82 @@ body.session-dragging [data-plan-refused="true"] * {
   .m-noscrollbar::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* ── Desktop shell (2026-12-25, the Timeline design) ───────────────────────── */
+.side-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--c-muted2);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.side-link:hover {
+  color: var(--c-text);
+}
+.side-link[aria-current="page"] {
+  background: var(--c-pageBg);
+  color: var(--c-text);
+  font-weight: 700;
+}
+.head-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--c-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.head-button.primary {
+  border-color: var(--c-action);
+  background: var(--c-action);
+  color: var(--c-onAction);
+  font-weight: 700;
+}
+.head-button:disabled {
+  cursor: default;
+}
+.row-button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) minmax(80px, 170px);
+  gap: 14px;
+  align-items: center;
+  padding: 12px 4px;
+  border: 0;
+  border-top: 1px solid var(--c-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+.row-button:hover {
+  background: var(--c-inner);
+}
+.side-link:focus-visible,
+.head-button:focus-visible,
+.cal-entry:focus-visible,
+.cal-month:focus-visible,
+.row-button:focus-visible {
+  outline: 3px solid var(--c-text);
+  outline-offset: 2px;
 }

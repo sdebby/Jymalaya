@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { C } from "./theme";
+import { applyTheme, C, loadTheme, type ThemeName } from "./theme";
 import { useDashboardData } from "./useDashboardData";
 import { isParticipating, visibleEvents } from "./derive";
 import { DEFAULT_SETTINGS, loadSettings, loadWelcomeSeen, saveSettings, saveWelcomeSeen, type AppSettings } from "./settings";
@@ -11,9 +11,14 @@ import { PlanSummaryModal } from "./components/PlanSummaryModal";
 import { PlanRequestsModal } from "./components/PlanRequestsModal";
 import { EventRow } from "./components/EventRow";
 import { TrainingLoadAndKpis, RecoveryTrends, Disciplines, Distributions, PastWeek, PredictedWeek, LoadFocusRow, type ChatDropHint } from "./components/Sections";
+import { MonthCalendar } from "./components/MonthCalendar";
 import { TrainingDays } from "./components/TrainingDays";
 import { SeasonPlan, type SeasonCreateOpts } from "./components/SeasonPlan";
 import { SeasonPlanModal } from "./components/SeasonPlanModal";
+import { KpiGrid } from "./components/KpiGrid";
+import { SideMenu } from "./components/SideMenu";
+import { ComingUp, TrendsPage } from "./components/TrendsPage";
+import { usePage, type Page } from "./pages";
 import { CoachChat } from "./components/CoachChat";
 import { MobileTabBar } from "./components/MobileTabBar";
 import { MobileContext, TAB_BAR_H, loadMobileTab, saveMobileTab, useIsMobile, type MobileTab } from "./mobile";
@@ -68,6 +73,19 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
     window.location.reload();
   }
 
+  const [theme, setTheme] = useState<ThemeName>(loadTheme);
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    applyTheme(next);
+    setTheme(next);
+  }
+
+  const page = usePage();
+  // The day the timeline points at, for the page title; null is today.
+  const [day, setDay] = useState<{ date: string; offset: number } | null>(null);
+  useEffect(() => setDay(null), [page]);
+  const [title, subtitle] = pageTitle(page, day);
+
   const mobile = useIsMobile();
   const [tab, setTabState] = useState<MobileTab>(loadMobileTab);
   // Each tab keeps its own scroll position, as separate screens do.
@@ -90,40 +108,53 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
     window.scrollTo(0, pendingScroll.current);
     pendingScroll.current = null;
   }, [tab]);
-  // On a phone the chat is its own tab: Ask coach goes there with the workout.
+  // The chat is a tab of its own on a phone and sits on Next week on a desktop:
+  // Ask coach goes there with the workout. From another desktop page the workout
+  // is attached once the page has changed, since the chat scrolls to itself.
+  const pendingAsk = useRef<CoachAttachment | null>(null);
   const askCoach = useCallback(
     (a: CoachAttachment) => {
+      if (!mobile && page !== "week") {
+        pendingAsk.current = a;
+        window.location.hash = "week";
+        return;
+      }
       setCoachAttachment(a);
       if (mobile) setTab("coach");
     },
-    [mobile, setTab],
+    [mobile, page, setTab],
   );
+  useEffect(() => {
+    if (page !== "week" || !pendingAsk.current) return;
+    setCoachAttachment(pendingAsk.current);
+    pendingAsk.current = null;
+  }, [page]);
 
   if (!firstLoadDone) return null;
 
   const notices: ReactNode = (
     <>
       {error && (
-        <div style={{ padding: "10px 16px", background: "#2a1416", color: C.red, fontSize: 12, borderBottom: `1px solid ${C.border}` }}>
+        <div style={{ padding: "10px 16px", background: C.dangerBg, color: C.red, fontSize: 13, borderBottom: `1px solid ${C.border}` }}>
           Couldn't reach the API ({error}). Check that the backend is running and that InfluxDB is up.
         </div>
       )}
       {syncError && (
-        <div style={{ padding: "10px 16px", background: "#2a1416", color: C.red, fontSize: 12, borderBottom: `1px solid ${C.border}` }}>
+        <div style={{ padding: "10px 16px", background: C.dangerBg, color: C.red, fontSize: 13, borderBottom: `1px solid ${C.border}` }}>
           {syncError}
         </div>
       )}
       {syncNotice && (
-        <div style={{ padding: "10px 16px", background: "#14231a", color: C.fit, fontSize: 12, borderBottom: `1px solid ${C.border}` }}>
+        <div style={{ padding: "10px 16px", background: C.okBg, color: C.fit, fontSize: 13, borderBottom: `1px solid ${C.border}` }}>
           {syncNotice}
         </div>
       )}
       {freshStart && !welcomeSeen && (
-        <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "8px 16px", background: "#121a26", color: C.form, fontSize: 12, borderBottom: `1px solid ${C.border}` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "8px 16px", background: C.infoBg, color: C.action, fontSize: 13, borderBottom: `1px solid ${C.border}` }}>
           <div style={{ flex: 1 }}>Welcome. To get the most accurate analytics, please update your data in Settings.</div>
           <button
             onClick={() => dismissWelcome(true)}
-            style={{ cursor: "pointer", fontSize: 12, fontWeight: 600, color: "#fff", background: C.form, border: "none", borderRadius: 4, padding: "6px 12px", whiteSpace: "nowrap" }}
+            style={{ cursor: "pointer", fontSize: 13, fontWeight: 600, color: C.onAction, background: C.action, border: "none", borderRadius: 4, padding: "6px 12px", whiteSpace: "nowrap" }}
           >
             Open settings
           </button>
@@ -174,7 +205,7 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
   );
 
   const topBar = (
-    <TopBar status={status} syncing={syncing} syncPhase={syncPhase} onSync={startSync} replanning={replanning} onReplan={startReplan} settings={settings} onSettingsChange={updateSettings} onDataDeleted={handleDataDeleted} onRecalculated={refresh} onInstructionsSaved={(note) => { refresh(); if (note) showNotice(note); }} showSettings={showSettings} onShowSettings={setShowSettings} />
+    <TopBar status={status} syncing={syncing} syncPhase={syncPhase} onSync={startSync} replanning={replanning} onReplan={startReplan} settings={settings} onSettingsChange={updateSettings} onDataDeleted={handleDataDeleted} onRecalculated={refresh} onInstructionsSaved={(note) => { refresh(); if (note) showNotice(note); }} showSettings={showSettings} onShowSettings={setShowSettings} title={title} subtitle={subtitle} theme={theme} onToggleTheme={toggleTheme} />
   );
   // Only the events row hides long-finished events; the grid and the predicted
   // week still need them for race days. It also keeps the calendar-only ones,
@@ -192,6 +223,7 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
     load: <TrainingLoadAndKpis vm={vm} plan={plan} />,
     recovery: <RecoveryTrends vm={vm} />,
     days: <TrainingDays workouts={workouts} events={racingEvents} weekStart={settings.weekStart} />,
+    month: <MonthCalendar timeline={vm.timeline} workouts={workouts} plan={plan} events={events} weekStart={settings.weekStart} onAskCoach={askCoach} />,
     disciplines: <Disciplines workouts={workouts} />,
     distributions: <Distributions vm={vm} />,
     focus: <LoadFocusRow vm={vm} />,
@@ -222,6 +254,7 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
         onClearAttachment={() => setCoachAttachment(null)}
         onPlanUpdated={refresh}
         fill={mobile}
+        visible={mobile ? tab === "coach" : page === "week"}
       />
     ),
   };
@@ -255,6 +288,7 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
               {p.season}
               {p.load}
               {p.recovery}
+              {p.month}
               {p.days}
             </div>
           )}
@@ -271,34 +305,61 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
     );
   }
 
+  // Desktop: the side menu and one page of panels. The coach shows on Next week
+  // only, but stays mounted, hidden, on the others, so its conversation and an
+  // answer in flight survive a page change.
   return (
-    <div style={{ minHeight: "100vh", background: C.pageBg, padding: 24 }}>
-      <div style={{ maxWidth: 1480, margin: "0 auto", background: C.panel, border: `1px solid ${C.border}`, borderRadius: 6, overflow: "hidden" }}>
+    <div style={{ minHeight: "100vh", display: "flex", alignItems: "stretch", background: C.pageBg, color: C.text, fontSize: 16, lineHeight: 1.45 }}>
+      <SideMenu page={page} primary={primaryEvent} weather={weather} events={events} onSettings={() => setShowSettings(true)} />
+      <main style={{ flex: 1, minWidth: 0, maxWidth: 1760, padding: "24px 32px 36px", display: "flex", flexDirection: "column", gap: 28 }}>
         {topBar}
-        {eventRow}
-        {notices}
+        <div style={{ display: "contents" }}>{notices}</div>
         {modals}
-
-        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10, background: "#0b0c10" }}>
-          {p && (
-            <>
-              {/* Directly under the events row (and its notice strips). */}
-              {p.season}
-              {p.load}
-              {p.recovery}
-              {p.days}
-              {p.disciplines}
-              {p.distributions}
-              {p.focus}
-              {p.past}
-              {p.predicted}
-              {p.chat}
-            </>
-          )}
-        </div>
-      </div>
+        {vm && p && (
+          <>
+            <div key={page} style={{ display: "flex", flexDirection: "column", gap: page === "trends" ? 28 : 12 }}>
+              {page === "trends" && <TrendsPage vm={vm} workouts={workouts} plan={plan} events={racingEvents} onDay={setDay} />}
+              {page === "trends" && <ComingUp plan={plan} onAskCoach={askCoach} />}
+              {page === "week" && (
+                <>
+                  {p.past}
+                  {p.predicted}
+                </>
+              )}
+              {page === "sports" && (
+                <>
+                  <KpiGrid data={vm.kpis} />
+                  {p.disciplines}
+                  {p.distributions}
+                </>
+              )}
+              {page === "calendar" && (
+                <>
+                  {eventRow}
+                  {p.season}
+                  {p.month}
+                  {p.days}
+                </>
+              )}
+            </div>
+            <div style={{ display: page === "week" ? "block" : "none" }}>{p.chat}</div>
+          </>
+        )}
+        {!p && page === "calendar" && eventRow}
+      </main>
     </div>
   );
+}
+
+// The page title: the day the timeline points at on Trends, else the page.
+function pageTitle(page: Page, day: { date: string; offset: number } | null): [string, string] {
+  if (page === "week") return ["Next week", "What you did in the last 7 days, and what is planned for the next 7"];
+  if (page === "sports") return ["Sports", "Volume, intensity and progress in each sport"];
+  if (page === "calendar") return ["Calendar", "Your events, the season plan and your training month by month"];
+  const d = day ? new Date(`${day.date}T12:00:00`) : new Date();
+  const off = day?.offset ?? 0;
+  const rel = off === 0 ? "Today" : off === 1 ? "Tomorrow, planned" : off > 1 ? `In ${off} days, planned` : off === -1 ? "Yesterday" : `${-off} days ago`;
+  return [d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }), rel];
 }
 
 const MOBILE_STACK = { padding: 10, display: "flex", flexDirection: "column", gap: 10 } as const;
@@ -356,7 +417,7 @@ function MobileShell({
     <div style={{ display: tab === key ? "block" : "none" }}>{children}</div>
   );
   return (
-    <div style={{ minHeight: "100dvh", background: "#0b0c10", paddingBottom: bar }}>
+    <div style={{ minHeight: "100dvh", background: C.pageBg, color: C.text, paddingBottom: bar }}>
       {/* Above the tab bar (40): Settings opens from inside this stacking context. */}
       <div ref={headRef} style={{ position: "sticky", top: 0, zIndex: 45 }}>
         {header}

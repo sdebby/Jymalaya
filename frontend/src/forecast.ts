@@ -24,7 +24,7 @@ export interface Forecast {
   end: { ctl: number; tsb: number; deltaCtl: number };
 }
 
-function step(ctl: number, atl: number, tss: number): [number, number] {
+export function step(ctl: number, atl: number, tss: number): [number, number] {
   return [ctl + (tss - ctl) / CTL_TAU, atl + (tss - atl) / ATL_TAU];
 }
 

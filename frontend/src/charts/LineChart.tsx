@@ -170,7 +170,7 @@ export function LineChart({
     const y = yAt(val);
     grid.push(
       <line key={`g${t}`} x1={padL} x2={w - padR} y1={y} y2={y} stroke={C.gridline} />,
-      <text key={`gt${t}`} x={padL - 6} y={y + 3} fontSize={9} fill={C.muted} textAnchor="end">
+      <text key={`gt${t}`} x={padL - 6} y={y + 3} fontSize={10.5} fill={C.muted} textAnchor="end">
         {yFmt ? yFmt(val) : Math.round(val)}
       </text>,
     );
@@ -211,7 +211,7 @@ export function LineChart({
           <g key={`b${k}`}>
             <rect x={padL} y={top} width={iw} height={bottom - top} fill={b.color} fillOpacity={0.15} />
             {b.short && bottom - top >= 11 && (
-              <text x={padL + 4} y={(top + bottom) / 2 + 3} fontSize={8} fill={b.color} fillOpacity={0.85}>
+              <text x={padL + 4} y={(top + bottom) / 2 + 3} fontSize={10.5} fill={b.color} fillOpacity={0.85}>
                 {b.short}
               </text>
             )}
@@ -220,7 +220,7 @@ export function LineChart({
       })}
       {grid}
       {xLabels.map((xl, k) => (
-        <text key={`xl${k}`} x={xAt(xl.i)} y={h - 6} fontSize={9} fill={C.muted} textAnchor="middle">
+        <text key={`xl${k}`} x={xAt(xl.i)} y={h - 6} fontSize={10.5} fill={C.muted} textAnchor="middle">
           {xl.label}
         </text>
       ))}
@@ -265,7 +265,7 @@ export function LineChart({
         return (
           <g key={`lg${k}`}>
             <rect x={lx} y={2} width={9} height={9} rx={2} fill={lg.color} />
-            <text x={lx + 13} y={10} fontSize={9} fill={C.muted3}>
+            <text x={lx + 13} y={10} fontSize={10.5} fill={C.muted3}>
               {lg.label}
             </text>
           </g>
@@ -348,11 +348,11 @@ function Tooltip({
       {series.map((s, si) => {
         const v = s.values[i];
         if (v == null) return null;
-        return <circle key={`hd${si}`} cx={hx} cy={yAt(v)} r={3} fill={s.color} stroke="#fff" strokeWidth={1} strokeOpacity={0.6} />;
+        return <circle key={`hd${si}`} cx={hx} cy={yAt(v)} r={3} fill={s.color} stroke={C.text} strokeWidth={1} strokeOpacity={0.6} />;
       })}
       <rect x={bx} y={by} width={boxW} height={boxH} rx={4} fill={C.bar} stroke={C.cardBorder} />
       {header && (
-        <text x={bx + 8} y={by + 13} fontSize={9} fontWeight={700} fill={C.text}>
+        <text x={bx + 8} y={by + 13} fontSize={10.5} fontWeight={700} fill={C.text}>
           {header}
         </text>
       )}
@@ -361,10 +361,10 @@ function Tooltip({
         return (
           <g key={`tr${k}`}>
             <rect x={bx + 8} y={ty - 6.5} width={7} height={7} rx={1.5} fill={r.color} />
-            <text x={bx + 19} y={ty} fontSize={9} fill={C.textChip}>
+            <text x={bx + 19} y={ty} fontSize={10.5} fill={C.textChip}>
               {r.name}
             </text>
-            <text x={bx + boxW - 8} y={ty} fontSize={9} fontWeight={600} fill={C.text} textAnchor="end">
+            <text x={bx + boxW - 8} y={ty} fontSize={10.5} fontWeight={600} fill={C.text} textAnchor="end">
               {r.text}
             </text>
           </g>

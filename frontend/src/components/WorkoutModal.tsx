@@ -146,7 +146,7 @@ export function WorkoutModal({
   if (graphs) {
     sections.push(
       <Section key="graphs" title="Workout graphs">
-        <span style={{ marginTop: -6, fontSize: 12, color: C.mutedBright }}>
+        <span style={{ marginTop: -6, fontSize: 13, color: C.mutedBright }}>
           every {streams.bucket_sec} s · {mobile ? "tap a graph to read all at one moment" : "hover to read all at one moment"}
         </span>
         <WorkoutStreamGraphs discipline={workout.discipline} streams={streams} workout={workout} />
@@ -214,7 +214,7 @@ export function WorkoutModal({
     sections.push(
       <div
         key="error"
-        style={{ background: "#2a1416", border: `1px solid ${C.red}`, borderRadius: 8, padding: "10px 12px", fontSize: 12.5, color: C.text }}
+        style={{ background: C.dangerBg, border: `1px solid ${C.red}`, borderRadius: 8, padding: "10px 12px", fontSize: 13.5, color: C.text }}
       >
         Analysis failed: {error}
       </div>,
@@ -257,7 +257,7 @@ export function WorkoutModal({
               padding: "11px 20px",
               fontSize: 14,
               fontWeight: 600,
-              color: "#fff",
+              color: C.onAction,
             }}
           >
             {analyzing && <Spinner />}
@@ -271,7 +271,7 @@ export function WorkoutModal({
               }}
               title="Ask coach"
               aria-label="Ask coach"
-              style={{ cursor: "pointer", background: C.form, border: "none", borderRadius: 8, width: 44, height: 44, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff" }}
+              style={{ cursor: "pointer", background: C.action, border: "none", borderRadius: 8, width: 44, height: 44, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", color: C.onAction }}
             >
               <ChatIcon />
             </button>
