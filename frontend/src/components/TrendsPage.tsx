@@ -2,55 +2,16 @@ import { useMemo, useState } from "react";
 import { C, DISCIPLINE_COLOR, zoneNumber } from "../theme";
 import { Timeline } from "../charts/Timeline";
 import { buildTimeline, rangeAverages, weeklyRunPace } from "../timeline";
-import { disciplineCards, groupWorkoutsByDate, localISO, type RecoverySeries, type ViewModel } from "../derive";
-import { signedInt } from "../formZones";
+import { localISO, type ViewModel } from "../derive";
+import { KpiGrid } from "./KpiGrid";
 import { Empty } from "./primitives";
 import { SessionModal } from "./SessionModal";
 import type { CoachAttachment, Plan, PlanAttachment, PlanSession, RaceEvent, WorkoutRow } from "../types";
 
-interface Fact {
-  name: string;
-  value: string;
-  unit: string;
-  sub: string;
-  color: string;
-}
-
-function facts(vm: ViewModel, workouts: WorkoutRow[]): Fact[] {
-  // The 7 calendar days ending today, on the stored date: the sessions the
-  // timeline shows, not a rolling 168 hours.
-  const byDate = groupWorkoutsByDate(workouts);
-  const week7 = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    return byDate.get(localISO(d)) ?? [];
-  }).flat();
-  const total = (f: (w: WorkoutRow) => number | undefined) => week7.reduce((s, w) => s + (f(w) || 0), 0);
-  const sport = disciplineCards(workouts, 28)
-    .filter((d) => d.name !== "strength")
-    .map((d) => {
-      const [value, unit = ""] = d.distLabel.split(" ");
-      return { name: `${d.name[0].toUpperCase()}${d.name.slice(1)}, 4 weeks`, value, unit, sub: `${d.timeLabel} h, ${d.tss} TSS`, color: d.color };
-    });
-  const week = (name: string, s: RecoverySeries | null, unit: string, color: string): Fact => {
-    const xs = (s?.values.slice(-7) ?? []).filter((v): v is number => v != null);
-    return { name: `${name}, 7-day average`, value: xs.length ? String(Math.round(xs.reduce((a, b) => a + b, 0) / xs.length)) : "–", unit, sub: s ? `28-day average ${s.avg}` : "no readings yet", color };
-  };
-  return [
-    { name: "Last 7 days", value: String(Math.round(total((w) => w.tss))), unit: "TSS", sub: `${(total((w) => w.duration_sec) / 3600).toFixed(1)} hours over ${week7.length} session${week7.length === 1 ? "" : "s"}`, color: C.text },
-    ...sport,
-    { name: "Fitness change", value: signedInt(vm.deltas.ctl28), unit: "points", sub: "over 28 days", color: C.ctl },
-    { name: "Fatigue change", value: signedInt(vm.deltas.atl7), unit: "points", sub: "over 7 days", color: C.atl },
-    week("HRV", vm.recovery.hrv, "ms", C.hrv),
-    week("Resting HR", vm.recovery.restingHr, "bpm", C.restingHr),
-  ];
-}
-
-// The page head: the day the timeline points at, and eight numbers under it.
+// The page head: the day the timeline points at, and the eight KPI tiles under it.
 export function TrendsPage({ vm, workouts, plan, events, onDay }: { vm: ViewModel; workouts: WorkoutRow[]; plan: Plan | null; events: RaceEvent[]; onDay: (d: { date: string; offset: number; to?: string } | null) => void }) {
   const model = useMemo(() => buildTimeline(vm.timeline, workouts, plan, events), [vm.timeline, workouts, plan, events]);
   const runPace = useMemo(() => (model ? weeklyRunPace(model, workouts) : []), [model, workouts]);
-  const list = useMemo(() => facts(vm, workouts), [vm, workouts]);
   // Null is "today", so new data keeps the timeline on the current day.
   const [picked, setPicked] = useState<number | null>(null);
   const idx = model ? Math.min(picked ?? model.today, model.points.length - 1) : 0;
@@ -79,17 +40,7 @@ export function TrendsPage({ vm, workouts, plan, events, onDay }: { vm: ViewMode
   };
   return (
     <>
-      <div role="group" aria-label="Recent training and recovery" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
-        {list.map((f) => (
-          <div key={f.name} style={{ borderTop: `1px solid ${C.border}`, padding: "10px 16px 12px 0" }}>
-            <div style={{ fontSize: 14, fontWeight: 600 }}>{f.name}</div>
-            <div style={{ fontSize: 24, lineHeight: 1.3, fontWeight: 700, color: f.color }}>
-              {f.value} <span style={{ fontSize: 14, fontWeight: 400, color: C.muted2 }}>{f.unit}</span>
-            </div>
-            <div style={{ fontSize: 14, color: C.muted2 }}>{f.sub}</div>
-          </div>
-        ))}
-      </div>
+      <KpiGrid data={vm.kpis} open />
       <section aria-label="Training timeline">
         {model ? <Timeline model={model} idx={idx} onIdx={pick} sel={sel} onMark={mark} hrvAvg={vm.recovery.hrv?.avg ?? null} rhrAvg={vm.recovery.restingHr?.avg ?? null} runPace={runPace} vo2max={vm.vo2max?.series ?? []} /> : <Empty label="No load data yet. Run a Garmin sync." />}
       </section>

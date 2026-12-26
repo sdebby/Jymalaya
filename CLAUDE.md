@@ -1326,9 +1326,9 @@ notes above hold only within a page and on the phone.
   only; at 1000px and below the phone tabs stay, in the new colours and font.
   Things easy to re-break:
   (1) **Pages are the URL hash** (`src/pages.ts`): `#trends` (called Status
-  for its first day; facts, the timeline, Coming up; also the fallback for an
+  for its first day; the KPI tiles, the timeline, Coming up; also the fallback for an
   unknown hash), `#week` (Past Training over Predicted Week, the athlete's
-  ask), `#sports` (KPI tiles, disciplines, distributions),
+  ask), `#sports` (disciplines, distributions),
   `#calendar` (events, season plan, the month calendar, Training Days). `SideMenu.tsx` also opens
   Settings and counts down to the primary event.
   (2) **The coach chat shows on Next week only (2026-12-26, the athlete's
@@ -1343,6 +1343,9 @@ notes above hold only within a page and on the phone.
   only what is still planned today. Bands and zone names come from
   `formZones.ts`. `charts/Timeline.tsx` reads one day at a time (hover, or the
   slider for the keyboard), and the page title is that day.
+  The eight KPI tiles moved here from Sports on 2026-12-26 (the athlete's ask), in
+  place of eight text facts: `KpiGrid open` draws them in the page's own style, a
+  rule above each and no card. The phone's Load tab keeps the cards.
   Its VO2max track (2026-12-26) draws the same forward-filled series as the
   phone's card, aligned from today backwards and never projected. Its Run pace track
   (`weeklyRunPace`, 2026-12-26) is one dot per Monday-start week, the faster pace

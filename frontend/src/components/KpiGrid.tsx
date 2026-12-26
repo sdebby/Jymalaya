@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { C } from "../theme";
 import { Card } from "./primitives";
 import type { KpiData } from "../derive";
@@ -6,7 +6,9 @@ import { useMobile } from "../mobile";
 
 // The eight KPI tiles of the load block, each drawing its number on a scale
 // (handoff: assets/KpiGridVisual.tsx). The number always stays on the tile; the
-// scale only says where it sits. Fixed 4 x 2 at the height the block gives it.
+// scale only says where it sits. Two looks: cards (the phone's load block), and
+// `open`, the desktop Trends page's own style: a rule above each, no card.
+const OpenContext = createContext(false);
 
 const GC = 34, GR = 28; // gauge centre / radius in a 68px box
 const pt = (deg: number) => {
@@ -25,6 +27,24 @@ const overline = (color: string = C.muted): CSSProperties => ({
   textTransform: "uppercase",
   color,
 });
+
+function Tile({ label, color, children }: { label: string; color?: string; children: ReactNode }) {
+  if (useContext(OpenContext)) {
+    return (
+      <div style={{ borderTop: `1px solid ${C.border}`, padding: "10px 32px 12px 0", minWidth: 0, display: "flex", flexDirection: "column" }}>
+        <div style={{ fontSize: 14, fontWeight: 600 }}>{label}</div>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <Card style={tileStyle}>
+      <div style={overline(color)}>{label}</div>
+      {children}
+    </Card>
+  );
+}
+
 const bigNumber = (color: string): CSSProperties => ({ fontSize: 26, lineHeight: 1, fontWeight: 700, color });
 const subStyle: CSSProperties = { fontSize: 13, lineHeight: "14px", color: C.muted2 };
 const micro: CSSProperties = { fontSize: 12, lineHeight: "12px", color: C.muted };
@@ -35,8 +55,7 @@ function BarTile({ label, value, unit, sub, max, maxLabel, ariaLabel }: {
 }) {
   const pct = Math.min(100, Math.max(0, (value / max) * 100));
   return (
-    <Card style={tileStyle}>
-      <div style={overline()}>{label}</div>
+    <Tile label={label}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 3, marginTop: 5 }}>
         <span style={bigNumber(C.white)}>{value}</span>
         <span style={{ fontSize: 13, color: C.muted }}>{unit}</span>
@@ -49,7 +68,7 @@ function BarTile({ label, value, unit, sub, max, maxLabel, ariaLabel }: {
         </div>
         <span style={micro}>{maxLabel}</span>
       </div>
-    </Card>
+    </Tile>
   );
 }
 
@@ -68,8 +87,7 @@ function GaugeTile({ label, color, value, display, min, max, minLabel, maxLabel,
       : arc(Math.min(ang(value, min, max), a0 - 0.01), a0);
   const text: CSSProperties = { fontFamily: "inherit" };
   return (
-    <Card style={tileStyle}>
-      <div style={overline(color)}>{label}</div>
+    <Tile label={label} color={color}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 2 }}>
         <div style={{ position: "relative", width: 68, height: 68, flex: "none" }}>
           <svg width={68} height={68} viewBox="0 0 68 68" role="img" aria-label={ariaLabel}>
@@ -90,7 +108,7 @@ function GaugeTile({ label, color, value, display, min, max, minLabel, maxLabel,
         </div>
         <div style={subStyle}>{sub}</div>
       </div>
-    </Card>
+    </Tile>
   );
 }
 
@@ -102,8 +120,7 @@ function TssTile({ tss, avg, sub }: { tss: number; avg: number; sub: string }) {
   const h = (v: number) => (Math.max(0, v || 0) / scale) * MAX_H;
   const col: CSSProperties = { display: "flex", flexDirection: "column", alignItems: "center", gap: 2, width: 32 };
   return (
-    <Card style={tileStyle}>
-      <div style={overline()}>Weekly TSS</div>
+    <Tile label="Weekly TSS">
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8, flexGrow: 1, marginTop: 4 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
           <span style={bigNumber(C.yellow)}>{tss}</span>
@@ -136,7 +153,7 @@ function TssTile({ tss, avg, sub }: { tss: number; avg: number; sub: string }) {
           </div>
         </div>
       </div>
-    </Card>
+    </Tile>
   );
 }
 
@@ -144,8 +161,7 @@ function TssTile({ tss, avg, sub }: { tss: number; avg: number; sub: string }) {
 // so the boxes add up to the big number.
 function SessionsTile({ count, days, letters }: { count: number; days: number[]; letters: string[] }) {
   return (
-    <Card style={tileStyle}>
-      <div style={overline()}>Sessions</div>
+    <Tile label="Sessions">
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 5 }}>
         <span style={bigNumber(C.purple)}>{count}</span>
         <span style={subStyle}>last 7 days</span>
@@ -176,40 +192,46 @@ function SessionsTile({ count, days, letters }: { count: number; days: number[];
           );
         })}
       </div>
-    </Card>
+    </Tile>
   );
 }
 
-export function KpiGrid({ data }: { data: KpiData }) {
+export function KpiGrid({ data, open = false }: { data: KpiData; open?: boolean }) {
   const ifText = isNaN(data.intensity) ? "—" : data.intensity.toFixed(2);
   // A phone: 2 x 4, each row at the height a desktop row gets.
   const mobile = useMobile();
   return (
-    <div
-      style={
-        mobile
-          ? { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridTemplateRows: "repeat(4, 103px)", gap: 8 }
-          : { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gridTemplateRows: "repeat(2, minmax(0, 1fr))", gap: 10, height: 236 }
-      }
-    >
-      <BarTile label="Weekly Volume" value={data.volumeH} unit="h" sub={data.volumeSub} max={15} maxLabel="15 h"
-        ariaLabel={`Weekly volume ${data.volumeH} hours on a scale of 0 to 15`} />
-      <GaugeTile label="Fitness · CTL" color={C.ctl} value={data.ctl} display={String(data.ctl)}
-        min={0} max={150} minLabel="0" maxLabel="150" sub={data.ctlSub}
-        ariaLabel={`Fitness CTL ${data.ctl} on a scale of 0 to 150`} />
-      <GaugeTile label="Fatigue · ATL" color={C.atl} value={data.atl} display={String(data.atl)}
-        min={0} max={150} minLabel="0" maxLabel="150" sub={data.atlSub}
-        ariaLabel={`Fatigue ATL ${data.atl} on a scale of 0 to 150`} />
-      <GaugeTile label="Form · TSB" color={C.tsb} value={data.tsb} display={signed(data.tsb)}
-        min={-40} max={40} minLabel="-40" maxLabel="+40" sub={data.tsbSub} zeroTick
-        ariaLabel={`Form TSB ${signed(data.tsb)} on a scale of -40 to +40`} />
-      <TssTile tss={data.tss} avg={data.tssAvg} sub={data.tssSub} />
-      <SessionsTile count={data.sessions} days={data.days} letters={data.dayLetters} />
-      <GaugeTile label="Weekly Avg IF" color={C.red} value={data.intensity} display={ifText}
-        min={0} max={1} minLabel="0" maxLabel="1" sub={data.intensitySub}
-        ariaLabel={`Weekly average IF ${ifText} on a scale of 0 to 1`} />
-      <BarTile label="Weekly Distance" value={data.distanceKm} unit="km" sub={data.distanceSub} max={120} maxLabel="120 km"
-        ariaLabel={`Weekly distance ${data.distanceKm} kilometres on a scale of 0 to 120`} />
-    </div>
+    <OpenContext.Provider value={open}>
+      <div
+        role="group"
+        aria-label="Last 7 days and current load"
+        style={
+          open
+            ? { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }
+            : mobile
+            ? { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridTemplateRows: "repeat(4, 103px)", gap: 8 }
+            : { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gridTemplateRows: "repeat(2, minmax(0, 1fr))", gap: 10, height: 236 }
+        }
+      >
+        <BarTile label="Weekly volume" value={data.volumeH} unit="h" sub={data.volumeSub} max={15} maxLabel="15 h"
+          ariaLabel={`Weekly volume ${data.volumeH} hours on a scale of 0 to 15`} />
+        <GaugeTile label="Fitness · CTL" color={C.ctl} value={data.ctl} display={String(data.ctl)}
+          min={0} max={150} minLabel="0" maxLabel="150" sub={data.ctlSub}
+          ariaLabel={`Fitness CTL ${data.ctl} on a scale of 0 to 150`} />
+        <GaugeTile label="Fatigue · ATL" color={C.atl} value={data.atl} display={String(data.atl)}
+          min={0} max={150} minLabel="0" maxLabel="150" sub={data.atlSub}
+          ariaLabel={`Fatigue ATL ${data.atl} on a scale of 0 to 150`} />
+        <GaugeTile label="Form · TSB" color={C.tsb} value={data.tsb} display={signed(data.tsb)}
+          min={-40} max={40} minLabel="-40" maxLabel="+40" sub={data.tsbSub} zeroTick
+          ariaLabel={`Form TSB ${signed(data.tsb)} on a scale of -40 to +40`} />
+        <TssTile tss={data.tss} avg={data.tssAvg} sub={data.tssSub} />
+        <SessionsTile count={data.sessions} days={data.days} letters={data.dayLetters} />
+        <GaugeTile label="Weekly avg IF" color={C.red} value={data.intensity} display={ifText}
+          min={0} max={1} minLabel="0" maxLabel="1" sub={data.intensitySub}
+          ariaLabel={`Weekly average IF ${ifText} on a scale of 0 to 1`} />
+        <BarTile label="Weekly distance" value={data.distanceKm} unit="km" sub={data.distanceSub} max={120} maxLabel="120 km"
+          ariaLabel={`Weekly distance ${data.distanceKm} kilometres on a scale of 0 to 120`} />
+      </div>
+    </OpenContext.Provider>
   );
 }

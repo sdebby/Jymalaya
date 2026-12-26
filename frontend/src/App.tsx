@@ -15,7 +15,6 @@ import { MonthCalendar } from "./components/MonthCalendar";
 import { TrainingDays } from "./components/TrainingDays";
 import { SeasonPlan, type SeasonCreateOpts } from "./components/SeasonPlan";
 import { SeasonPlanModal } from "./components/SeasonPlanModal";
-import { KpiGrid } from "./components/KpiGrid";
 import { SideMenu } from "./components/SideMenu";
 import { ComingUp, TrendsPage } from "./components/TrendsPage";
 import { usePage, type Page } from "./pages";
@@ -328,7 +327,6 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
               )}
               {page === "sports" && (
                 <>
-                  <KpiGrid data={vm.kpis} />
                   {p.disciplines}
                   {p.distributions}
                 </>
