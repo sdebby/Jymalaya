@@ -10,9 +10,27 @@ It is built for a single athlete: your data stays on your machine, and the
 only outside calls go to Garmin, the Claude API, Open-Meteo (weather) and,
 if you use it, intervals.icu.
 
-![The Jymalaya dashboard](media/dashboard.png)
+![The Trends page: fitness, form, sessions, HRV, resting heart rate, run pace and VO2max on one time axis](media/dashboard.png)
+
+The screenshots show sample data, not a real athlete's.
 
 ## Features
+
+### Four pages
+A side menu opens the four pages and Settings, and counts down to your next
+race.
+
+- **Trends**: eight weeks on one time axis, and the sessions coming up.
+- **Next week**: the last 7 days, the next 7, and the coach chat.
+- **Sports**: weekly totals and each sport on its own.
+- **Calendar**: events, the season plan and your training month by month.
+
+There is a dark and a light theme, switched in Settings. On a phone the same
+dashboard becomes four tabs: Today, Load, Trends and Coach.
+
+![The Trends page in the light theme](media/light-mode.png)
+
+<img src="media/phone.png" alt="The dashboard on a phone" width="300">
 
 ### Events and the season plan
 Add the races you are training for: distance, date, location, target time.
@@ -23,29 +41,31 @@ weeks followed by a recovery week. Without a race, a fitness plan checks in
 with you at the end of each week and asks whether to increase, hold or
 decrease the load.
 
-![Events and primary event](media/header-events.png)
+![Events and the season plan](media/events-season.png)
 
 ### Training load
 Each workout gets a TSS. Bikes use power, runs use Normalized Graded Pace
 taken from the FIT file, swims use critical swim speed, and heart rate is the
 fallback when none of those is available. From the TSS, Jymalaya computes
-fitness (CTL), fatigue (ATL) and form (TSB) over the full stored history. The
-Fatigue Zones chart draws form over Joe Friel's zones, and the load forecast
-projects the next 7 days of the plan.
+fitness (CTL), fatigue (ATL) and form (TSB) over the full stored history.
 
-![Training load, fatigue zones and KPI tiles](media/training-load.png)
+The timeline on Trends draws them above your sessions, with form over Joe
+Friel's zones, and projects them over the planned days. Move over it, or use
+the slider under it, to read any day. The Sports page has the weekly totals.
+
+![Weekly totals, sport cards, heart-rate zones and sleep](media/sports.png)
 
 ### Recovery and history
-- HRV and resting heart rate for the last 28 days.
-- Weekly sleep.
-- Running and cycling VO2max.
+- HRV, resting heart rate, run pace and running and cycling VO2max, on the
+  same timeline as the training that moved them.
+- Average sleep per night for the last 8 weeks.
+- A month calendar of logged and planned sessions, with each week's TSS, hours,
+  distance, CTL, ATL and TSB.
 - A 60-day grid of every training day, coloured by sport.
 
-![HRV and resting HR](media/recovery-trends.png)
+![Month calendar with weekly totals](media/month-calendar.png)
 
 ![Training days grid](media/training-days.png)
-
-![Weekly TSS, heart-rate zones, sleep, run pace and VO2max](media/distributions-trends.png)
 
 ### The 7-day plan
 After every sync, Claude writes a rolling 7-day plan. It follows your training
@@ -59,7 +79,7 @@ the next re-plan. Send to device puts a session on your intervals.icu
 calendar as a structured workout, and intervals.icu passes it on to Garmin
 Connect and your watch.
 
-![Past and predicted week](media/past-and-predicted-week.png)
+![The last 7 days and the next 7](media/next-week.png)
 
 ### Workout details and analysis
 Open a completed workout to see its graphs on one time axis: pace or speed,
@@ -76,9 +96,10 @@ plan and your current form.
 ### Coach chat
 Ask about your training. The coach sees your form, goal, profile and the full
 plan. It can move, change, add or remove sessions, and after you approve it,
-update your thresholds or instructions. Turn **Include context** off to ask a
-general triathlon question without your data. Local commands: `/summary`,
-`/last`, `/clear`, `/help`.
+update your thresholds or instructions. A workout it suggests is drawn in the
+chat, with a button that saves it to the plan. Turn **Include context** off to
+ask a general triathlon question without your data. Local commands:
+`/summary`, `/last`, `/clear`, `/help`.
 
 ![Coach chat](media/coach-chat.png)
 
@@ -168,8 +189,8 @@ data, settings and Garmin login live in named volumes, never in the image.
 - Start over (deletes all history): `docker compose -f docker-compose.deploy.yml down -v`.
 
 ### First run
-1. Open the settings gear. Enter your thresholds (FTP, LTHR, run threshold
-   pace, CSS), weight, birthday and activity class, and set your training week.
+1. Open Settings, at the bottom of the side menu. Enter your thresholds
+   (FTP, LTHR, run threshold pace, CSS), weight, birthday and activity class, and set your training week.
 2. Add your events.
 3. Press **Sync Garmin**. The first sync pulls the last 60 days and then writes
    the first plan. If the VO2max login asks for an MFA code, type it into the
