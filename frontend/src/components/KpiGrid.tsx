@@ -7,8 +7,10 @@ import { useMobile } from "../mobile";
 // The eight KPI tiles of the load block, each drawing its number on a scale
 // (handoff: assets/KpiGridVisual.tsx). The number always stays on the tile; the
 // scale only says where it sits. Two looks: cards (the phone's load block), and
-// `open`, the desktop Trends page's own style: a rule above each, no card.
+// `open`, the desktop Trends page's own style: a rule above each, no card, and
+// everything centred in its column.
 const OpenContext = createContext(false);
+const useJustify = () => (useContext(OpenContext) ? "center" : "flex-start");
 
 const GC = 34, GR = 28; // gauge centre / radius in a 68px box
 const pt = (deg: number) => {
@@ -31,7 +33,7 @@ const overline = (color: string = C.muted): CSSProperties => ({
 function Tile({ label, color, children }: { label: string; color?: string; children: ReactNode }) {
   if (useContext(OpenContext)) {
     return (
-      <div style={{ borderTop: `1px solid ${C.border}`, padding: "10px 32px 12px 0", minWidth: 0, display: "flex", flexDirection: "column" }}>
+      <div style={{ borderTop: `1px solid ${C.border}`, padding: "10px 32px 12px 0", minWidth: 0, display: "flex", flexDirection: "column", textAlign: "center" }}>
         <div style={{ fontSize: 14, fontWeight: 600 }}>{label}</div>
         {children}
       </div>
@@ -53,10 +55,11 @@ const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 function BarTile({ label, value, unit, sub, max, maxLabel, ariaLabel }: {
   label: string; value: number; unit: string; sub: string; max: number; maxLabel: string; ariaLabel: string;
 }) {
+  const justify = useJustify();
   const pct = Math.min(100, Math.max(0, (value / max) * 100));
   return (
     <Tile label={label}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 3, marginTop: 5 }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: justify, gap: 3, marginTop: 5 }}>
         <span style={bigNumber(C.white)}>{value}</span>
         <span style={{ fontSize: 13, color: C.muted }}>{unit}</span>
       </div>
@@ -78,6 +81,7 @@ function GaugeTile({ label, color, value, display, min, max, minLabel, maxLabel,
   /** diverging gauge (TSB): fill from 0 and draw a tick at the top */
   zeroTick?: boolean; ariaLabel: string;
 }) {
+  const justify = useJustify();
   const from = zeroTick ? 0 : min;
   const a0 = ang(from, min, max);
   const empty = isNaN(value);
@@ -88,7 +92,7 @@ function GaugeTile({ label, color, value, display, min, max, minLabel, maxLabel,
   const text: CSSProperties = { fontFamily: "inherit" };
   return (
     <Tile label={label} color={color}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 2 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: justify, gap: 10, marginTop: 2 }}>
         <div style={{ position: "relative", width: 68, height: 68, flex: "none" }}>
           <svg width={68} height={68} viewBox="0 0 68 68" role="img" aria-label={ariaLabel}>
             <path d={arc(135, 405)} fill="none" stroke={C.cardBorder} strokeWidth={7} strokeLinecap="round" />
@@ -115,13 +119,14 @@ function GaugeTile({ label, color, value, display, min, max, minLabel, maxLabel,
 // This week's TSS against the 4-week average, on a shared baseline. The scale
 // is 0-350, stretched in steps of 50 for a week above it so no bar overflows.
 function TssTile({ tss, avg, sub }: { tss: number; avg: number; sub: string }) {
+  const open = useContext(OpenContext);
   const scale = Math.max(350, Math.ceil(Math.max(tss, avg || 0) / 50) * 50);
   const MAX_H = 38;
   const h = (v: number) => (Math.max(0, v || 0) / scale) * MAX_H;
   const col: CSSProperties = { display: "flex", flexDirection: "column", alignItems: "center", gap: 2, width: 32 };
   return (
     <Tile label="Weekly TSS">
-      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 8, flexGrow: 1, marginTop: 4 }}>
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: open ? "center" : "space-between", gap: open ? 24 : 8, flexGrow: 1, marginTop: 4 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
           <span style={bigNumber(C.yellow)}>{tss}</span>
           <span style={subStyle}>{sub}</span>
@@ -160,9 +165,10 @@ function TssTile({ tss, avg, sub }: { tss: number; avg: number; sub: string }) {
 // A day with more than one session carries its count after the weekday letter,
 // so the boxes add up to the big number.
 function SessionsTile({ count, days, letters }: { count: number; days: number[]; letters: string[] }) {
+  const justify = useJustify();
   return (
     <Tile label="Sessions">
-      <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 5 }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: justify, gap: 8, marginTop: 5 }}>
         <span style={bigNumber(C.purple)}>{count}</span>
         <span style={subStyle}>last 7 days</span>
       </div>
