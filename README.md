@@ -76,7 +76,7 @@ budget, 80/20 intensity, your form, and your own standing instructions to the
 coach. Rest days and the day before a race are enforced in code, not only in
 the prompt.
 
-You can drag a session to another day. The plan changes you asked for survive
+You can drag a session to another day, a recovery day included. The plan changes you asked for survive
 the next re-plan. Send to device puts a session on your intervals.icu
 calendar as a structured workout, and intervals.icu passes it on to Garmin
 Connect and your watch.

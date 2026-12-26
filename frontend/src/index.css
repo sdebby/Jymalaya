@@ -192,6 +192,20 @@ body.session-dragging [data-plan-refused="true"] * {
 .chat-drop-zone {
   transition: box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
 }
+/* Meanwhile the rest of the desktop page is grayed out, so the chat reads as the
+   one place to drop it. The notices sit in a display: contents box, which has no
+   opacity of its own. */
+.desk > aside,
+.desk > main > *,
+.desk-notices > * {
+  transition: opacity 0.16s ease, filter 0.16s ease;
+}
+.desk-chat-only > aside,
+.desk-chat-only > main > *:not(.desk-chat),
+.desk-chat-only .desk-notices > * {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
 .chat-attachment-dropped {
   animation: chat-attachment-land 0.42s ease-out 0.28s backwards;
 }
@@ -214,7 +228,10 @@ body.session-dragging [data-plan-refused="true"] * {
 }
 @media (prefers-reduced-motion: reduce) {
   .plan-day-tile,
-  .chat-drop-zone {
+  .chat-drop-zone,
+  .desk > aside,
+  .desk > main > *,
+  .desk-notices > * {
     transition: none;
   }
   .plan-session-settled,

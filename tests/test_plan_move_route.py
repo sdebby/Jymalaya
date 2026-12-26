@@ -12,8 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import plan_editor, plan_requests
-from app.routers import recommend
-from app.schedule_store import WEEKDAY_NAMES
+from app.recommend_service import _enforce_rest_days
 from main import app
 
 api = TestClient(app, base_url="http://testserver/api")
@@ -46,12 +45,6 @@ def plan_file(tmp_path, monkeypatch):
     f.write_text(json.dumps(_plan()), encoding="utf-8")
     monkeypatch.setattr(plan_editor, "LATEST_FILE", f)
     monkeypatch.setattr("app.recommend_service.LATEST_FILE", f)
-    rest_weekday = WEEKDAY_NAMES[date.fromisoformat(REST_DAY).weekday()]
-    monkeypatch.setattr(
-        recommend,
-        "get_schedule",
-        lambda: {"schedule": {w: {"rest": w == rest_weekday} for w in WEEKDAY_NAMES}},
-    )
     return f
 
 
@@ -82,10 +75,24 @@ def test_today_is_not_a_past_day(plan_file):
     assert _move(TODAY, 0, DAY_2).status_code == 200
 
 
+def test_a_recovery_day_takes_the_session_and_keeps_it(plan_file):
+    res = _move(TOMORROW, 0, REST_DAY)
+    assert res.status_code == 200
+    plan = res.json()
+    day = next(d for d in plan["days"] if d["date"] == REST_DAY)
+    assert [s["title"] for s in day["sessions"]] == ["Easy run"]
+    assert day["is_rest_day"] is False
+
+    # A re-plan that keeps the athlete's changes does not clear it again.
+    keep = {r["date"] for r in plan_requests.active_requests()}
+    payload = {"plan_days": [{"date": REST_DAY, "is_rest_day": True}]}
+    assert _enforce_rest_days(plan, payload, keep) == []
+    assert day["sessions"]
+
+
 @pytest.mark.parametrize(
     "from_date, index, to_date, status",
     [
-        (TOMORROW, 0, REST_DAY, 409),  # a rest day in the schedule
         (YESTERDAY, 0, DAY_2, 409),  # the source has passed
         (TOMORROW, 0, YESTERDAY, 409),  # the target has passed
         (TOMORROW, 0, TOMORROW, 422),  # same day

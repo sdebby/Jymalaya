@@ -1296,16 +1296,15 @@ notes above hold only within a page and on the phone.
 - **Dragging a planned session (2026-11-01)**: `POST /api/recommend/move-session`
   over `move_session`, driven by `frontend/src/useSessionDrag.ts` and
   `PredictedWeek`. Things easy to re-break:
-  (1) **The rest-day refusal is in the route, not in `move_session`**: the coach
-  may still put a session on a rest day when the athlete confirms it in the chat,
-  and only a schedule `rest: true` day is refused, not a day the coach left empty
-  (`is_rest_day`), which is free to take a session. The route also refuses a past
-  source or target. Race-day tiles are refused in the UI only, and their cards do
-  not lift. `max_sessions`, the consecutive limit and 80/20 are not checked: a drag
-  is a deliberate choice, the coach-edit split.
-  (2) **The tiles read the schedule, not `settings.recoveryDays`**: that is this
-  browser's copy, empty until Settings has been saved here, so `PredictedWeek`
-  fetches `GET /schedule` for its refused styling.
+  (1) **A recovery day takes the drop (2026-12-26, the athlete's ask)**: until then
+  a schedule `rest: true` day refused it, in the tiles and with a 409. A drag is
+  the athlete's own choice, and the day is saved as a requested day, which
+  `_enforce_rest_days` leaves alone on a kept re-plan; the tile says "added to
+  recovery day". The route still refuses a past source or target. Race-day tiles
+  are refused in the UI only, and their cards do not lift. `max_sessions`, the
+  consecutive limit and 80/20 are not checked: the coach-edit split.
+  (2) **Claude is still held to rest days**: only the athlete's drag and a
+  confirmed coach edit may put a session on one.
   (3) **The move is optimistic and needs no `refresh()`**: `moveSession` in
   `useDashboardData.ts` sets the plan with `movePlanSession` (`derive.ts`, which
   mirrors `move_session`), then the backend's answer, or the old plan on failure.
@@ -1443,7 +1442,10 @@ notes above hold only within a page and on the phone.
   (4) **The drop hint is lifted**: each panel reports `ChatDropHint` (colour,
   over) to `App`, which hands it to `CoachChat`: dashed while a workout is
   carried, the workout's colour when the cursor is over the chat, like a day
-  tile taking a plan card. The page scrolls near the viewport edges while a
+  tile taking a plan card. Meanwhile the rest of the desktop page (side menu,
+  header, both week panels) is **grayed out** (2026-12-26, the athlete's ask):
+  `desk-chat-only` on the root in `App.tsx`, rules in `index.css`, `.desk-chat`
+  the one part left clear. The page scrolls near the viewport edges while a
   workout is carried (`autoScroll`), since the chat is two panels down.
 - **Workouts drawn in the coach chat (2026-12-25, the athlete's ask)**: the
   `show_workout` coach tool plus `CoachWorkoutCard` in the chat. Things easy to

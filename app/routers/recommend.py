@@ -12,7 +12,6 @@ from app.models import ProposedWorkout, SessionMoveIn
 from app.plan_editor import PlanEditError, find_session, move_session, save_proposed
 from app.plan_requests import active_requests
 from app.recommend_service import latest_recommendation, run_recommendation
-from app.schedule_store import WEEKDAY_NAMES, get_schedule
 from app.season import service as season_service
 
 log = logging.getLogger("jymalaya.recommend")
@@ -87,24 +86,19 @@ def move_plan_session(body: SessionMoveIn):
     Move a planned session to another day (a card dragged on the dashboard) and
     return the updated plan. Saved as a requested day, like a coach edit.
 
-    The rest-day refusal lives here, not in move_session: the coach may still
-    put a session on a rest day when the athlete confirms it in the chat.
+    A rest day in the schedule takes the session too: dragging it there is the
+    athlete's own choice, and a requested day is kept by _enforce_rest_days.
     """
     if body.from_date == body.to_date:
         raise HTTPException(status_code=422, detail="The session is already on that day.")
     try:
-        target_weekday = WEEKDAY_NAMES[date.fromisoformat(body.to_date).weekday()]
+        date.fromisoformat(body.to_date)
         date.fromisoformat(body.from_date)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     today = date.today().isoformat()
     if body.from_date < today or body.to_date < today:
         raise HTTPException(status_code=409, detail="This day has passed.")
-    if get_schedule()["schedule"][target_weekday]["rest"]:
-        raise HTTPException(
-            status_code=409,
-            detail=f"{target_weekday.capitalize()} is a rest day in your training schedule.",
-        )
     try:
         session = find_session(body.from_date, body.session_index)
         name = session.get("title") or session.get("discipline") or "Session"

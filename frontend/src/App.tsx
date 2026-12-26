@@ -307,12 +307,14 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
   // Desktop: the side menu and one page of panels. The coach shows on Next week
   // only, but stays mounted, hidden, on the others, so its conversation and an
   // answer in flight survive a page change.
+  // While a completed workout is carried, everything but the chat is grayed out
+  // (index.css): the chat is the only place that takes it.
   return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "stretch", background: C.pageBg, color: C.text, fontSize: 16, lineHeight: 1.45 }}>
+    <div className={chatDropHint ? "desk desk-chat-only" : "desk"} style={{ minHeight: "100vh", display: "flex", alignItems: "stretch", background: C.pageBg, color: C.text, fontSize: 16, lineHeight: 1.45 }}>
       <SideMenu page={page} primary={primaryEvent} weather={weather} events={events} onSettings={() => setShowSettings(true)} />
       <main style={{ flex: 1, minWidth: 0, maxWidth: 1760, padding: "24px 32px 36px", display: "flex", flexDirection: "column", gap: 28 }}>
         {topBar}
-        <div style={{ display: "contents" }}>{notices}</div>
+        <div className="desk-notices" style={{ display: "contents" }}>{notices}</div>
         {modals}
         {vm && p && (
           <>
@@ -340,7 +342,7 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
                 </>
               )}
             </div>
-            <div style={{ display: page === "week" ? "block" : "none" }}>{p.chat}</div>
+            <div className="desk-chat" style={{ display: page === "week" ? "block" : "none" }}>{p.chat}</div>
           </>
         )}
         {!p && page === "calendar" && eventRow}

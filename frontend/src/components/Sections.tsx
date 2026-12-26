@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { alpha, C, DISCIPLINE_COLOR } from "../theme";
-import { api } from "../api";
 import { DROPPED, useSessionDrag, type SessionRef } from "../useSessionDrag";
 import { Card, CardHead, ChartBox, Empty } from "./primitives";
 import { LineChart } from "../charts/LineChart";
@@ -596,9 +595,6 @@ export function PastWeek({ workouts, onAskCoach, onChatDropHint }: { workouts: W
   );
 }
 
-// The schedule's day keys, in weekdayOf's numbering (Sunday is 0).
-const WEEKDAY_KEYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-
 // A planned session's card: in its day tile, and carried under the cursor. The
 // footer slot holds "ask coach", which the carried copy has no use for.
 function PlanSessionCard({ session: s, race, footer }: { session: PlanSession; race: boolean; footer?: ReactNode }) {
@@ -656,31 +652,12 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
     for (const g of events) if (g.race_date && !m.has(g.race_date)) m.set(g.race_date, g);
     return m;
   }, [events]);
-  // Rest days from the schedule itself: settings.recoveryDays is only this
-  // browser's copy, empty until Settings has been saved here. It stands in while
-  // this loads or if it fails, and the backend refuses a rest day either way.
-  const [restWeekdays, setRestWeekdays] = useState<number[]>(settings.recoveryDays);
-  useEffect(() => {
-    let alive = true;
-    setRestWeekdays(settings.recoveryDays);
-    api
-      .schedule()
-      .then((s) => {
-        if (!alive) return;
-        const week = s.schedule as Record<string, { rest?: boolean } | undefined>;
-        setRestWeekdays(WEEKDAY_KEYS.flatMap((name, num) => (week[name]?.rest ? [num] : [])));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [settings.recoveryDays]);
-  // Refused: a day that has passed, a race day (the event sets that day, not the
-  // plan) and a rest day in the schedule.
+  // Refused: a day that has passed and a race day (the event sets that day, not
+  // the plan). A recovery day takes the drop: moving a session there is the
+  // athlete's own choice, and the tile then says "added to recovery day".
   const canDrop = useCallback(
-    (date: string, from: SessionRef) =>
-      date !== from.date && date >= todayISO() && !raceByDate.has(date) && !restWeekdays.includes(weekdayOf(date)),
-    [raceByDate, restWeekdays],
+    (date: string, from: SessionRef) => date !== from.date && date >= todayISO() && !raceByDate.has(date),
+    [raceByDate],
   );
   const handleDrop = useCallback(
     async (from: SessionRef, toDate: string) => {
