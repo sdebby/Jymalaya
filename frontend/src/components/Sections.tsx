@@ -830,6 +830,13 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                   added to recovery day
                 </span>
               )}
+              {/* Above the finished cards: below them it read as the heading of
+                  the planned session that follows. */}
+              {hasActual && (
+                <span style={{ fontSize: 11, color: C.muted2, textTransform: "uppercase", letterSpacing: ".05em" }}>
+                  {isRest ? "rest recommended" : "completed"}
+                </span>
+              )}
               {actual.map((w, i) => (
                 <DraggableWorkoutCard
                   key={w.activity_id + w.discipline}
@@ -837,11 +844,6 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                   props={workoutDrag.cardProps(d.date, i, () => setOverride({ workout: w, date: d.date, dayName: d.day_name, recommendation: isRest ? recommendation : undefined }))}
                 />
               ))}
-              {hasActual && (
-                <span style={{ fontSize: 11, color: C.muted2, textTransform: "uppercase", letterSpacing: ".05em" }}>
-                  {isRest ? "rest recommended" : "completed"}
-                </span>
-              )}
               {(isRest || d.sessions.length === 0) && !hasActual ? (
                 // On a race day the hero block marks the day; a "Rest" label
                 // would contradict it (e.g. if the weekday is set as rest).

@@ -497,6 +497,17 @@ def _run_sync(days: int, keep_requests: bool = True) -> dict:
         # athlete changes a value in Settings (routers/athlete.py), so each
         # point in it marks a real threshold change rather than a sync.
         written = repo.write_workouts(workouts)
+        # A session the athlete asked for and has now done leaves the plan,
+        # before a new plan is built around it. Only workouts new in this sync:
+        # each closes a session once. Best effort, no phase key.
+        try:
+            from app.recommend_service import settle_requested_today
+
+            settle_requested_today(
+                [w for w in workouts if str(w.get("activity_id") or "").split("_")[0] not in known_ids]
+            )
+        except Exception as e:  # noqa: BLE001 -- never let it break the sync
+            log.warning("Closing today's requested sessions failed: %s", e, exc_info=True)
         # The FIT samples, laps and planned workouts. Best-effort: a failure
         # leaves those workouts without samples, so the next sync fetches them
         # again; their TSS falls back to average pace meanwhile.

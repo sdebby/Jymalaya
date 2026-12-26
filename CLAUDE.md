@@ -1204,7 +1204,8 @@ notes above hold only within a page and on the phone.
   never be replayed.
   (2) **Expiry**: a request is dropped once its day has passed, never later than
   `MAX_AGE_DAYS` (7) after the edit -- the athlete's call. `active_requests()`
-  deletes expired entries on read.
+  deletes expired entries on read. It also ends when the workout is done
+  (2026-12-26, see "A finished workout" below).
   (3) **The athlete is asked before the run starts**, from both buttons
   (`startSync`/`startReplan` in `useDashboardData.ts` read
   `GET /api/recommend/requests`; `PlanRequestsModal` asks). The answer rides
@@ -1248,7 +1249,17 @@ notes above hold only within a page and on the phone.
   race morning after a shakeout jog. It skips athlete-requested dates, like
   `_enforce_rest_days`, and only logs -- it is a data fix, not a coaching
   guardrail, so the rest day stays the only guardrail enforced in code.
-  `tests/test_completed_today.py` pins it.
+  **A requested day is closed by the sync instead (2026-12-26)**: its sessions
+  are copied back into every plan, so a requested ride stayed on the tile after
+  it was done and counted twice. `settle_requested_today`, called in `_run_sync`
+  right after `write_workouts`, takes the done session out of the saved request
+  (deleted when nothing is left) and out of today in the cached plan, by the same
+  matching rule (`_without_done`). It gets only the workouts **new in this
+  sync**, so each closes one session once and a second ride asked for after the
+  first was synced stays. It never writes the prescribed ledger, which keeps the
+  session the workout is judged against. On today's tile the "completed" label
+  sits above the finished cards; below them it read as the heading of the
+  planned session. `tests/test_completed_today.py` pins it.
 - **Coach changes settings (2026-11-07)**: the `update_athlete_settings`
   coach tool (`app/ai/claude.py`) over `app/settings_editor.py`. Things easy to
   re-break:
