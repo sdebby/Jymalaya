@@ -52,6 +52,47 @@ export function weeklyRunPace(model: TimelineModel, workouts: WorkoutRow[]): Pac
   return [...weeks.values()];
 }
 
+export const mean = (xs: (number | null | undefined)[]): number | null => {
+  const ys = xs.filter((v): v is number => v != null);
+  return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : null;
+};
+
+// What the graphs read while days a to b (both included) are marked: planned
+// days count as they are drawn, a night with no reading is skipped, and the
+// pace is the plain mean of the runs on those days, as each weekly dot is.
+export interface RangeAverages {
+  ctl: number;
+  atl: number;
+  tsb: number;
+  tss: number; // per day, rest days included
+  sessions: number;
+  hrv: number | null;
+  hrvNights: number;
+  rhr: number | null;
+  rhrNights: number;
+  pace: number | null; // seconds per km
+  runs: number;
+}
+
+export function rangeAverages(model: TimelineModel, workouts: WorkoutRow[], a: number, b: number): RangeAverages {
+  const days = model.points.slice(a, b + 1);
+  const byDate = groupWorkoutsByDate(workouts);
+  const paces = days.flatMap((d) => (byDate.get(d.date) ?? []).flatMap((w) => (w.discipline === "run" && w.avg_pace_sec_per_km ? [w.avg_pace_sec_per_km] : [])));
+  return {
+    ctl: mean(days.map((d) => d.ctl)) ?? 0,
+    atl: mean(days.map((d) => d.atl)) ?? 0,
+    tsb: mean(days.map((d) => d.tsb)) ?? 0,
+    tss: mean(days.map((d) => d.sessions.reduce((s, x) => s + x.tss, 0))) ?? 0,
+    sessions: days.reduce((s, d) => s + d.sessions.length, 0),
+    hrv: mean(days.map((d) => d.hrv)),
+    hrvNights: days.filter((d) => d.hrv != null).length,
+    rhr: mean(days.map((d) => d.rhr)),
+    rhrNights: days.filter((d) => d.rhr != null).length,
+    pace: mean(paces),
+    runs: paces.length,
+  };
+}
+
 export function buildTimeline(days: TimelineDay[], workouts: WorkoutRow[], plan: Plan | null, events: RaceEvent[]): TimelineModel | null {
   if (days.length < 2) return null;
   const byDate = groupWorkoutsByDate(workouts);

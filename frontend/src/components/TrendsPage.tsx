@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { C, DISCIPLINE_COLOR, zoneNumber } from "../theme";
 import { Timeline } from "../charts/Timeline";
-import { buildTimeline, weeklyRunPace } from "../timeline";
+import { buildTimeline, rangeAverages, weeklyRunPace } from "../timeline";
 import { disciplineCards, groupWorkoutsByDate, localISO, type RecoverySeries, type ViewModel } from "../derive";
 import { signedInt } from "../formZones";
 import { Empty } from "./primitives";
@@ -47,15 +47,32 @@ function facts(vm: ViewModel, workouts: WorkoutRow[]): Fact[] {
 }
 
 // The page head: the day the timeline points at, and eight numbers under it.
-export function TrendsPage({ vm, workouts, plan, events, onDay }: { vm: ViewModel; workouts: WorkoutRow[]; plan: Plan | null; events: RaceEvent[]; onDay: (d: { date: string; offset: number } | null) => void }) {
+export function TrendsPage({ vm, workouts, plan, events, onDay }: { vm: ViewModel; workouts: WorkoutRow[]; plan: Plan | null; events: RaceEvent[]; onDay: (d: { date: string; offset: number; to?: string } | null) => void }) {
   const model = useMemo(() => buildTimeline(vm.timeline, workouts, plan, events), [vm.timeline, workouts, plan, events]);
   const runPace = useMemo(() => (model ? weeklyRunPace(model, workouts) : []), [model, workouts]);
   const list = useMemo(() => facts(vm, workouts), [vm, workouts]);
   // Null is "today", so new data keeps the timeline on the current day.
   const [picked, setPicked] = useState<number | null>(null);
   const idx = model ? Math.min(picked ?? model.today, model.points.length - 1) : 0;
+  // The days marked by dragging, kept as dates so a refresh does not shift them.
+  const [marked, setMarked] = useState<{ from: string; to: string } | null>(null);
+  const sel = useMemo(() => {
+    if (!model || !marked) return null;
+    const inside = model.points.flatMap((p, i) => (p.date >= marked.from && p.date <= marked.to ? [i] : []));
+    if (inside.length < 2) return null;
+    const [a, b] = [inside[0], inside[inside.length - 1]];
+    return { a, b, avg: rangeAverages(model, workouts, a, b) };
+  }, [model, marked, workouts]);
+  const mark = (i: number, j: number) => {
+    if (!model) return;
+    if (i === j) return pick(i);
+    const [from, to] = [model.points[Math.min(i, j)].date, model.points[Math.max(i, j)].date];
+    setMarked({ from, to });
+    onDay({ date: from, offset: Math.min(i, j) - model.today, to });
+  };
   const pick = (i: number) => {
     if (!model) return;
+    setMarked(null);
     const off = i - model.today;
     setPicked(off === 0 ? null : i);
     onDay(off === 0 ? null : { date: model.points[i].date, offset: off });
@@ -74,7 +91,7 @@ export function TrendsPage({ vm, workouts, plan, events, onDay }: { vm: ViewMode
         ))}
       </div>
       <section aria-label="Training timeline">
-        {model ? <Timeline model={model} idx={idx} onIdx={pick} hrvAvg={vm.recovery.hrv?.avg ?? null} rhrAvg={vm.recovery.restingHr?.avg ?? null} runPace={runPace} vo2max={vm.vo2max?.series ?? []} /> : <Empty label="No load data yet. Run a Garmin sync." />}
+        {model ? <Timeline model={model} idx={idx} onIdx={pick} sel={sel} onMark={mark} hrvAvg={vm.recovery.hrv?.avg ?? null} rhrAvg={vm.recovery.restingHr?.avg ?? null} runPace={runPace} vo2max={vm.vo2max?.series ?? []} /> : <Empty label="No load data yet. Run a Garmin sync." />}
       </section>
     </>
   );

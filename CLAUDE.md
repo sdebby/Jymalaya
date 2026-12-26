@@ -1348,6 +1348,13 @@ notes above hold only within a page and on the phone.
   (`weeklyRunPace`, 2026-12-26) is one dot per Monday-start week, the faster pace
   higher, and a week with no run is skipped. Both cards (`LoadFocusRow`) left Sports
   that day, the athlete's call; the phone's Trends tab keeps them.
+  **Dragging marks days (2026-12-26, the athlete's ask)**: with the mouse button
+  held, a range of days is marked and every track draws (dotted) and reads its
+  average over them (`rangeAverages` in `src/timeline.ts`); the page title is the
+  range. It stays until a click on the graphs, the slider or Clear, and is kept
+  as dates. Planned days count in fitness, fatigue, form and TSS a day; nights
+  with no reading are skipped; run pace is the plain mean of the runs on those
+  days, not of the weekly dots.
   (4) **Every `C.*` is a CSS variable** (`var(--c-*)`), with a DARK (default) and
   a LIGHT palette in `theme.ts`, set on `<html>` by `applyTheme` before the first
   render and stored in `tricoach.theme`; switched only in Settings -> Display. So never append hex alpha to a token

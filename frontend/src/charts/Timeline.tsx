@@ -1,16 +1,18 @@
 // The Trends page's one chart: 8 weeks and the planned days ahead on a single
 // time axis, one track per question (fitness and fatigue, form over its zones,
 // sessions, HRV, resting HR, run pace, VO2max). Moving across it, or the slider under it, picks a
-// day, and every track reads out that day's value.
+// day, and every track reads out that day's value. Dragging across it with the
+// mouse marks a range instead: every track then draws and reads the average of
+// those days, until a click on the graphs, the slider or Clear.
 //
 // The tracks are plain SVG stretched to the column (preserveAspectRatio="none"
 // with non-scaling strokes), so all text is HTML and never distorts.
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, useRef, type CSSProperties, type ReactNode } from "react";
 import { alpha, C, DISCIPLINE_COLOR } from "../theme";
 import { FORM_ZONES, formZoneOf, signedInt } from "../formZones";
 import type { Vo2maxSeries } from "../derive";
 import { pace } from "../format";
-import type { PaceWeek, TimelineModel, TimelinePoint } from "../timeline";
+import { mean, type PaceWeek, type RangeAverages, type TimelineModel, type TimelinePoint } from "../timeline";
 
 const LABEL_W = 132;
 const READ_W = 128;
@@ -65,15 +67,27 @@ function Lines({ label, lines }: { label: string; lines: { d: string; color: str
   );
 }
 
+// The average of the marked days, drawn over just those days. `y` is a percent
+// of the plot from its top.
+function AvgLine({ x0, x1, y, color }: { x0: number; x1: number; y: number; color: string }) {
+  return <div style={{ position: "absolute", left: `${x0}%`, width: `${x1 - x0}%`, top: `calc(${PAD}px + (100% - ${2 * PAD}px) * ${Math.max(0, Math.min(100, y)) / 100})`, borderTop: `2px dotted ${color}`, marginTop: -1 }} />;
+}
+
+const whole = (v: number | null) => (v != null ? String(Math.round(v)) : "–");
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const dayLabel = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 const SPORT: Record<string, string> = { swim: "Swim", bike: "Bike", run: "Run", strength: "Strength" };
 
-export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }: { model: TimelineModel; idx: number; onIdx: (i: number) => void; hrvAvg: number | null; rhrAvg: number | null; runPace: PaceWeek[]; vo2max: Vo2maxSeries[] }) {
+export function Timeline({ model, idx, onIdx, sel, onMark, hrvAvg, rhrAvg, runPace, vo2max }: { model: TimelineModel; idx: number; onIdx: (i: number) => void; sel: { a: number; b: number; avg: RangeAverages } | null; onMark: (from: number, to: number) => void; hrvAvg: number | null; rhrAvg: number | null; runPace: PaceWeek[]; vo2max: Vo2maxSeries[] }) {
   const { points, today, races } = model;
   const n = points.length;
   const last = n - 1;
   const p = points[idx];
   const x = (i: number) => (i / last) * 100;
+  const avg = sel?.avg;
+  // An average line on a track whose axis runs from lo (bottom) to hi (top).
+  const avgLine = (v: number | null | undefined, lo: number, hi: number, color: string) =>
+    sel && v != null && <AvgLine x0={x(sel.a)} x1={x(sel.b)} y={((hi - v) / (hi - lo)) * 100} color={color} />;
 
   const [, loadHi] = range(points, [(q) => q.ctl, (q) => q.atl], 4);
   const [formMin, formMax] = range(points, [(q) => q.tsb], 3);
@@ -86,6 +100,7 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
   // The series is one value per day ending today, so it lines up from its end.
   // Nothing is projected past today.
   const voAt = (s: Vo2maxSeries, i: number) => (i > today ? null : s.values[s.values.length - 1 - (today - i)] ?? null);
+  const voAvg = (s: Vo2maxSeries) => sel && mean(points.slice(sel.a, sel.b + 1).map((_, k) => voAt(s, sel.a + k)));
   const voAll = vo2max.flatMap((s) => s.values);
   const [vLo, vHi] = voAll.length ? [Math.min(...voAll) - 0.5, Math.max(...voAll) + 0.5] : [0, 1];
   // One dot in the middle of each week, the faster pace higher.
@@ -105,11 +120,27 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
   const ticks: number[] = [];
   for (let i = 0; i < today - 5; i += 14) ticks.push(i);
 
-  const pickAt = (e: React.PointerEvent<HTMLDivElement>) => {
+  const dayAt = (e: React.PointerEvent<HTMLDivElement>) => {
     const b = e.currentTarget.getBoundingClientRect();
-    const i = Math.max(0, Math.min(last, Math.round(((e.clientX - b.left) / b.width) * last)));
-    if (i !== idx) onIdx(i);
+    return Math.max(0, Math.min(last, Math.round(((e.clientX - b.left) / b.width) * last)));
   };
+  // The day the mouse button went down on, while it is held.
+  const anchor = useRef<number | null>(null);
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const i = dayAt(e);
+    onIdx(i);
+    if (e.pointerType !== "mouse") return;
+    anchor.current = i;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const i = dayAt(e);
+    if (anchor.current != null) onMark(anchor.current, i);
+    else if (!sel && i !== idx) onIdx(i);
+  };
+  const plannedDays = sel ? Math.max(0, sel.b - Math.max(sel.a - 1, today)) : 0;
   const sports = [...new Set(p.sessions.map((s) => SPORT[s.discipline] ?? "Other"))].join(", ");
 
   return (
@@ -122,12 +153,14 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
             height={180}
             read={
               <>
-                <div><span style={big(C.ctl)}>{Math.round(p.ctl)}</span> <span style={small}>fitness</span></div>
-                <div><span style={big(C.atl)}>{Math.round(p.atl)}</span> <span style={small}>fatigue</span></div>
+                <div><span style={big(C.ctl)}>{Math.round(avg?.ctl ?? p.ctl)}</span> <span style={small}>{avg ? "avg fitness" : "fitness"}</span></div>
+                <div><span style={big(C.atl)}>{Math.round(avg?.atl ?? p.atl)}</span> <span style={small}>{avg ? "avg fatigue" : "fatigue"}</span></div>
               </>
             }
           >
             <Lines label="Fitness and fatigue: the last eight weeks, then the planned days" lines={[...split((q) => q.ctl, 0, loadHi, C.ctl, 3), ...split((q) => q.atl, 0, loadHi, C.atl, 1.75)]} />
+            {avgLine(avg?.ctl, 0, loadHi, C.ctl)}
+            {avgLine(avg?.atl, 0, loadHi, C.atl)}
           </Track>
 
           <Track
@@ -136,8 +169,8 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
             height={140}
             read={
               <>
-                <div style={big(C.tsb)}>{signedInt(p.tsb)}</div>
-                <div style={small}>{formZoneOf(p.tsb).name}</div>
+                <div><span style={big(C.tsb)}>{signedInt(avg?.tsb ?? p.tsb)}</span>{avg && <span style={small}> avg form</span>}</div>
+                <div style={small}>{formZoneOf(avg?.tsb ?? p.tsb).name}</div>
               </>
             }
           >
@@ -152,6 +185,7 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
               );
             })}
             <Lines label="Form over its zones" lines={split((q) => q.tsb, fLo, fHi, C.tsb, 2.25)} />
+            {avgLine(avg?.tsb, fLo, fHi, C.tsb)}
           </Track>
 
           <Track
@@ -160,8 +194,8 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
             height={120}
             read={
               <>
-                <div><span style={big(C.text)}>{Math.round(dayTss(p))}</span> <span style={small}>TSS</span></div>
-                <div style={small}>{sports || "Rest"}</div>
+                <div><span style={big(C.text)}>{Math.round(avg?.tss ?? dayTss(p))}</span> <span style={small}>{avg ? "avg TSS/day" : "TSS"}</span></div>
+                <div style={small}>{avg ? count(avg.sessions, "session") : sports || "Rest"}</div>
               </>
             }
           >
@@ -178,6 +212,7 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
                   return bar;
                 });
               })}
+              {sel && avg && <div style={{ position: "absolute", left: `${x(sel.a)}%`, width: `${x(sel.b) - x(sel.a)}%`, bottom: `${(avg.tss / tssHi) * 100}%`, borderTop: `2px dotted ${C.text}` }} />}
             </div>
           </Track>
 
@@ -187,12 +222,13 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
             height={88}
             read={
               <>
-                <div style={big(C.hrv)}>{p.hrv != null ? Math.round(p.hrv) : "–"}</div>
-                <div style={small}>{hrvAvg != null ? `average ${hrvAvg}` : "no readings"}</div>
+                <div style={big(C.hrv)}>{whole(avg ? avg.hrv : p.hrv)}</div>
+                <div style={small}>{avg ? (avg.hrvNights ? `avg of ${count(avg.hrvNights, "night")}` : "no readings") : hrvAvg != null ? `average ${hrvAvg}` : "no readings"}</div>
               </>
             }
           >
             <Lines label="Overnight heart rate variability" lines={[{ d: path(points, (q) => q.hrv, hLo, hHi), color: C.hrv, w: 2.25 }]} />
+            {avgLine(avg?.hrv, hLo, hHi, C.hrv)}
           </Track>
 
           <Track
@@ -201,12 +237,13 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
             height={88}
             read={
               <>
-                <div style={big(C.restingHr)}>{p.rhr != null ? Math.round(p.rhr) : "–"}</div>
-                <div style={small}>{rhrAvg != null ? `average ${rhrAvg}` : "no readings"}</div>
+                <div style={big(C.restingHr)}>{whole(avg ? avg.rhr : p.rhr)}</div>
+                <div style={small}>{avg ? (avg.rhrNights ? `avg of ${count(avg.rhrNights, "night")}` : "no readings") : rhrAvg != null ? `average ${rhrAvg}` : "no readings"}</div>
               </>
             }
           >
             <Lines label="Resting heart rate" lines={[{ d: path(points, (q) => q.rhr, rLo, rHi), color: C.restingHr, w: 2.25 }]} />
+            {avgLine(avg?.rhr, rLo, rHi, C.restingHr)}
           </Track>
 
           <Track
@@ -214,10 +251,17 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
             sub="weekly average"
             height={100}
             read={
+              avg ? (
+              <>
+                <div><span style={big(C.fit)}>{avg.pace != null ? pace(avg.pace) : "–"}</span>{avg.pace != null && <span style={small}> /km</span>}</div>
+                <div style={small}>{avg.runs ? `avg of ${count(avg.runs, "run")}` : "no runs"}</div>
+              </>
+              ) : (
               <>
                 <div><span style={big(C.fit)}>{paceWeek ? pace(paceWeek.pace) : "–"}</span>{paceWeek && <span style={small}> /km</span>}</div>
                 <div style={small}>{paceWeek ? `week of ${dayLabel(paceWeek.monday)}` : idx > today ? "not projected" : "no runs"}</div>
               </>
+              )
             }
           >
             <Lines
@@ -227,6 +271,7 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
             {paceDots.map((q) => (
               <div key={q.w.monday} style={{ position: "absolute", left: `${q.x}%`, top: `calc(${PAD}px + (100% - ${2 * PAD}px) * ${q.y / 100})`, width: 8, height: 8, margin: "-4px 0 0 -4px", borderRadius: "50%", background: C.fit }} />
             ))}
+            {avgLine(avg?.pace, pSlow, pFast, C.fit)}
           </Track>
 
           <Track
@@ -237,7 +282,7 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
               vo2max.length ? (
                 vo2max.map((s) => (
                   <div key={s.discipline}>
-                    <span style={big(s.color)}>{voAt(s, idx)?.toFixed(1) ?? "–"}</span> <span style={small}>{SPORT[s.discipline]?.toLowerCase()}</span>
+                    <span style={big(s.color)}>{(sel ? voAvg(s) : voAt(s, idx))?.toFixed(1) ?? "–"}</span> <span style={small}>{sel && "avg "}{SPORT[s.discipline]?.toLowerCase()}</span>
                   </div>
                 ))
               ) : (
@@ -252,14 +297,16 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
                 return { d: path(points, (q) => at.get(q) ?? null, vLo, vHi), color: s.color, w: 2.25 };
               })}
             />
+            {vo2max.map((s) => <Fragment key={s.discipline}>{avgLine(voAvg(s), vLo, vHi, s.color)}</Fragment>)}
           </Track>
 
           {/* One layer over every track: the planned days, races and the day picked. */}
           <div
-            onPointerMove={(e) => e.pointerType === "mouse" && pickAt(e)}
-            onPointerDown={pickAt}
-            onPointerLeave={(e) => e.pointerType === "mouse" && onIdx(today)}
-            style={{ position: "absolute", left: LABEL_W, right: READ_W, top: 0, bottom: 0, cursor: "crosshair" }}
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onLostPointerCapture={() => (anchor.current = null)}
+            onPointerLeave={(e) => e.pointerType === "mouse" && !sel && onIdx(today)}
+            style={{ position: "absolute", left: LABEL_W, right: READ_W, top: 0, bottom: 0, cursor: "crosshair", userSelect: "none" }}
           >
             <div style={{ position: "absolute", left: `${x(today)}%`, right: 0, top: 0, bottom: 0, background: C.future }} />
             {races.map((r) => (
@@ -267,11 +314,15 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
                 <span style={{ position: "absolute", top: 4, whiteSpace: "nowrap", fontSize: 13, color: C.muted2, ...(x(r.i) > 80 ? { right: 6 } : { left: 6 }) }}>{r.name}</span>
               </div>
             ))}
-            <div style={{ position: "absolute", left: `${x(idx)}%`, top: 0, bottom: 0, borderLeft: `2px solid ${C.text}`, marginLeft: -1 }} />
+            {sel ? (
+              <div style={{ position: "absolute", left: `${x(sel.a)}%`, width: `${x(sel.b) - x(sel.a)}%`, top: 0, bottom: 0, boxSizing: "border-box", background: alpha(C.action, 12), borderLeft: `1px solid ${C.action}`, borderRight: `1px solid ${C.action}` }} />
+            ) : (
+              <div style={{ position: "absolute", left: `${x(idx)}%`, top: 0, bottom: 0, borderLeft: `2px solid ${C.text}`, marginLeft: -1 }} />
+            )}
           </div>
         </div>
 
-        <div style={{ padding: `10px ${READ_W}px 0 ${LABEL_W}px`, borderTop: `1px solid ${C.border}` }}>
+        <div style={{ position: "relative", padding: `10px ${READ_W}px 0 ${LABEL_W}px`, borderTop: `1px solid ${C.border}` }}>
           <div style={{ position: "relative", height: 22, fontSize: 14, color: C.muted2 }}>
             {ticks.map((i) => (
               <span key={i} style={{ position: "absolute", left: `${x(i)}%`, whiteSpace: "nowrap" }}>{dayLabel(points[i].date)}</span>
@@ -289,6 +340,17 @@ export function Timeline({ model, idx, onIdx, hrvAvg, rhrAvg, runPace, vo2max }:
             aria-valuetext={dayLabel(p.date)}
             style={{ width: "100%", height: 32, margin: 0, accentColor: C.action }}
           />
+          <div style={{ position: "absolute", right: 0, top: 10, width: READ_W, paddingLeft: 16, boxSizing: "border-box", fontSize: 13, lineHeight: 1.4, color: C.muted2 }}>
+            {sel ? (
+              <>
+                {count(sel.b - sel.a + 1, "day")}
+                {plannedDays > 0 && `, ${plannedDays} planned`}
+                <button type="button" onClick={() => onIdx(today)} style={{ display: "block", padding: 0, border: 0, background: "none", color: C.action, font: "inherit", fontWeight: 600, cursor: "pointer" }}>Clear</button>
+              </>
+            ) : (
+              "Drag across the graphs for averages"
+            )}
+          </div>
         </div>
       </div>
     </div>

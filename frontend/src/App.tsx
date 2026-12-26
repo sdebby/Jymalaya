@@ -82,7 +82,7 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
 
   const page = usePage();
   // The day the timeline points at, for the page title; null is today.
-  const [day, setDay] = useState<{ date: string; offset: number } | null>(null);
+  const [day, setDay] = useState<{ date: string; offset: number; to?: string } | null>(null);
   useEffect(() => setDay(null), [page]);
   const [title, subtitle] = pageTitle(page, day);
 
@@ -351,12 +351,18 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
   );
 }
 
-// The page title: the day the timeline points at on Trends, else the page.
-function pageTitle(page: Page, day: { date: string; offset: number } | null): [string, string] {
+// The page title: the day the timeline points at on Trends (or the days marked
+// on it), else the page.
+function pageTitle(page: Page, day: { date: string; offset: number; to?: string } | null): [string, string] {
   if (page === "week") return ["Next week", "What you did in the last 7 days, and what is planned for the next 7"];
   if (page === "sports") return ["Sports", "Volume, intensity and progress in each sport"];
   if (page === "calendar") return ["Calendar", "Your events, the season plan and your training month by month"];
   const d = day ? new Date(`${day.date}T12:00:00`) : new Date();
+  if (day?.to) {
+    const to = new Date(`${day.to}T12:00:00`);
+    const label = (x: Date) => x.toLocaleDateString(undefined, { day: "numeric", month: "long" });
+    return [`${label(d)} to ${label(to)}`, `Averages over ${Math.round((to.getTime() - d.getTime()) / 86400000) + 1} days`];
+  }
   const off = day?.offset ?? 0;
   const rel = off === 0 ? "Today" : off === 1 ? "Tomorrow, planned" : off > 1 ? `In ${off} days, planned` : off === -1 ? "Yesterday" : `${-off} days ago`;
   return [d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }), rel];
