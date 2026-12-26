@@ -1,6 +1,6 @@
 // Thin REST client. All calls go through the Vite proxy at /api -> :8080.
 
-import type { AthleteProfile, AthleteProfileIn, CoachWorkout, DeviceSendResult, RaceEvent, RaceEventIn, LoadRow, Plan, PlanRequest, RecoveryRow, SeasonChoice, SeasonPlan, SeasonPlanIn, SeasonSettingsIn, SeasonSplit, SeasonSplitAction, SeasonWeekAction, SyncStatus, Vo2maxRow, Weather, WeeklySchedule, WorkoutAnalysis, WorkoutPrescription, WorkoutRow, WorkoutStreams } from "./types";
+import type { AthleteProfile, AthleteProfileIn, CoachWorkout, DeviceSendResult, RaceEvent, RaceEventIn, LoadRow, Plan, PlanRequest, PlanSession, RecoveryRow, SeasonChoice, SeasonPlan, SeasonPlanIn, SeasonSettingsIn, SeasonSplit, SeasonSplitAction, SeasonWeekAction, SyncStatus, Vo2maxRow, Weather, WeeklySchedule, WorkoutAnalysis, WorkoutPrescription, WorkoutRow, WorkoutStreams } from "./types";
 
 const BASE = "/api";
 
@@ -46,7 +46,8 @@ async function getJSON<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-async function sendJSON<T>(method: string, path: string, body: unknown): Promise<T> {
+// A request with a JSON body. A failure rejects with the backend's reason.
+async function send(method: string, path: string, body: unknown): Promise<Response> {
   const res = await fetch(BASE + path, {
     method,
     headers: { "Content-Type": "application/json" },
@@ -61,7 +62,11 @@ async function sendJSON<T>(method: string, path: string, body: unknown): Promise
     }
     throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
   }
-  return res.json() as Promise<T>;
+  return res;
+}
+
+async function sendJSON<T>(method: string, path: string, body: unknown): Promise<T> {
+  return (await send(method, path, body)).json() as Promise<T>;
 }
 
 export const api = {
@@ -248,6 +253,14 @@ export const api = {
   // the same session again updates that calendar entry.
   sendToDevice: (date: string, sessionIndex: number) =>
     sendJSON<DeviceSendResult>("POST", `/device/send`, { date, session_index: sessionIndex }),
+
+  // The session as a .fit workout file, with the name the backend gave it. It
+  // takes the session itself, so a workout not saved to the plan works too.
+  exportFit: async (session: PlanSession, date: string | null): Promise<{ blob: Blob; filename: string }> => {
+    const res = await send("POST", `/device/fit`, { session, date });
+    const filename = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1];
+    return { blob: await res.blob(), filename: filename ?? "workout.fit" };
+  },
 
   // A planned session dragged to another day. Returns the updated plan.
   moveSession: (fromDate: string, sessionIndex: number, toDate: string) =>

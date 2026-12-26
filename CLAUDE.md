@@ -212,6 +212,10 @@ of one dense grid; Trends draws fitness, form, sessions, HRV, resting HR,
 run pace and VO2max on one shared time axis, and the coach chat is on Next week. New type and colours, and a light mode. See the decisions
 bullet below.
 
+Also built (2026-12-26): **Export .fit** -- the planned-workout modal downloads
+the session as a FIT workout file, and its footer actions are icons of one
+height. See the decisions bullet below.
+
 ## Authoritative spec
 
 `assets/PRD.md` (Jymalaya AI Coach v1.1) — full architecture, data model, TSS/CTL/ATL/TSB
@@ -1677,7 +1681,7 @@ notes above hold only within a page and on the phone.
   the coach context read off the cached plan.
   The detection only changes at a week boundary, so the plan is not
   invalidated for it. `tests/test_load_reduction.py` pins all of it.
-- **Send to device (2026-09-29)**: the Send to device button on `SessionModal`
+- **Send to device (2026-09-29; an icon since 2026-12-26)**: the button on `SessionModal`
   (Predicted Week only; it needs `sessionIndex`) calls `POST /api/device/send`
   with `(date, session_index)`. The route (`app/routers/device.py`) reads the
   session from the cached plan (`find_session` in `app/plan_editor.py`, a
@@ -1745,6 +1749,22 @@ notes above hold only within a page and on the phone.
   the same tag. Rest (not `recovery`, Garmin's "Recover") is the athlete's
   choice; switch if a watch drops the target on Rest steps.
   `tests/test_intervals_workout.py` and `tests/test_device_route.py` pin it.
+- **Export .fit (2026-12-26, the athlete's ask)**: `POST /api/device/fit` over
+  `app/intervals/fit_workout.py` (pure, hand-written FIT encoder; `fitdecode`
+  only reads). Things easy to re-break:
+  (1) **The body is the session itself**, not its plan address, so a workout the
+  coach only proposed in the chat, or one on a past day, exports too. Nothing is
+  saved or sent.
+  (2) **Same steps as Send to device**: both read `session_steps` and
+  `_fold_repeats` in `app/intervals/workout.py`, so cues, repeats and step types
+  agree. Targets are absolute: run bpm from the **Jymalaya** LTHR (Send to device
+  uses the one in intervals.icu), bike watts, swim speed; a missing threshold
+  means no target. FIT stores bpm + 100, watts + 1000, mm/s, and a repeat as a
+  step after the ones it repeats. No pool length is written.
+  (3) **The footer is icons** (`IconButton.tsx`): Send to device (a watch, a check
+  once sent), Export, Ask coach, tooltip = `aria-label`. Every footer button, Save
+  to plan and Analyze workout included, is `ACTION_HEIGHT` (44px) tall.
+  `tests/test_fit_export.py` reads the files back with `fitdecode`.
 - **Garmin Personal API and NGP (2026-11-06)**: `app/garmin/personal_api.py`
   replaces the library for workouts, HRV, resting HR and the avatar; every
   field Garmin returns (used or not) is listed in `assets/garmin_parameters.md`,
@@ -1956,6 +1976,7 @@ app/
   weather/  openmeteo.py
   intervals/ client.py   # Send to device: upsert a workout on the intervals.icu calendar
             workout.py   # plan session -> intervals.icu workout text (pure)
+            fit_workout.py # plan session -> .fit workout file (pure)
   ai/       claude.py    # plan generation + coach tool-use loop (COACH_TOOLS)
             prompt_builder.py
   routers/  sync, events, athlete, schedule, weather, recommend, coach, analysis,
@@ -2023,6 +2044,8 @@ defaults and capping quality sessions.
   workout modals and the Predicted Week cards, tooltip and `aria-label`
   "Ask coach", and the minimized side menu's page and Settings icons
   (`MenuIcon.tsx`, 2026-12-26, the athlete's ask; the open menu stays words).
+  The planned-workout modal's Send to device and Export .fit are icons too
+  (`IconButton.tsx`, 2026-12-26, the athlete's ask).
   The Season plan's small "Ask coach" buttons stay words.
 
 ## Guardrails the AI plan must never violate (PRD §7.7)

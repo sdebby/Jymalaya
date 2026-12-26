@@ -1,15 +1,16 @@
-"""Send to device: a planned session to the athlete's watch, via intervals.icu."""
+"""A planned session for the athlete's watch: sent through intervals.icu, or as a .fit file."""
 
 from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 
 from app.config import get_athlete_profile
 from app.intervals.client import IntervalsError, IntervalsNotConfigured, upsert_workout
+from app.intervals.fit_workout import fit_filename, session_to_fit
 from app.intervals.workout import session_to_event
-from app.models import DeviceSendIn
+from app.models import DeviceSendIn, FitExportIn
 from app.plan_editor import PlanEditError, find_session
 
 router = APIRouter(tags=["device"])
@@ -45,3 +46,20 @@ def send_to_device(body: DeviceSendIn):
         "external_id": event["external_id"],
         "moving_time_sec": stored.get("moving_time"),
     }
+
+
+@router.post("/device/fit")
+def export_fit(body: FitExportIn):
+    """
+    The session as a FIT workout file to download. Nothing is saved or sent, so
+    a past day and an unsaved coach workout are both fine.
+    """
+    try:
+        data = session_to_fit(body.session, get_athlete_profile())
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    return Response(
+        content=data,
+        media_type="application/vnd.ant.fit",
+        headers={"Content-Disposition": f'attachment; filename="{fit_filename(body.session, body.date)}"'},
+    )

@@ -5,7 +5,7 @@ import { groupStructure, localISO, type StructureItem } from "../derive";
 import { useModalKeys } from "../useModalKeys";
 import { api } from "../api";
 import { Spinner } from "./TopBar";
-import { ChatIcon } from "./ChatIcon";
+import { ACTION_HEIGHT, IconButton } from "./IconButton";
 import { WorkoutGraph } from "../charts/WorkoutGraph";
 import type { AthleteProfile, PlanSession, StructureSegment } from "../types";
 
@@ -55,6 +55,28 @@ export function SessionModal({
       setSendError(e instanceof Error ? e.message : String(e));
     } finally {
       setSending(false);
+    }
+  }
+
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  async function exportFit() {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const { blob, filename } = await api.exportFit(session, date);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      // Later, not now: the browser may still be reading the file.
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -144,18 +166,18 @@ export function SessionModal({
   if (zones.length === 0 && !session.structure?.length && !session.notes) {
     sections.push(<BodyText key="empty">No further detail for this session.</BodyText>);
   }
-  if (sendError || saveError) {
+  for (const [what, error] of [["Save", saveError], ["Send", sendError], ["Export", exportError]]) {
+    if (!error) continue;
     sections.push(
       <div
-        key="send-error"
+        key={`${what}-error`}
         style={{ background: C.dangerBg, border: `1px solid ${C.red}`, borderRadius: 8, padding: "10px 12px", fontSize: 13.5, color: C.text }}
       >
-        {saveError ? `Save failed: ${saveError}` : `Send failed: ${sendError}`}
+        {`${what} failed: ${error}`}
       </div>,
     );
   }
   const canSend = sessionIndex != null && date != null;
-  const sendDisabled = sending || sent || dayPassed;
 
   return (
     <ModalScrim onClose={onClose}>
@@ -173,64 +195,49 @@ export function SessionModal({
 
         <ModalBody gap={24}>{withDividers(sections)}</ModalBody>
 
-        {(canSend || onAskCoach || onSave) && (
-          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 12, padding: "16px 26px", borderTop: `1px solid ${C.modalBorder}`, background: C.bar, flex: "none" }}>
-            {onSave && (
-              <button
-                onClick={save}
-                disabled={saving}
-                title="Put this workout in your 7-day plan"
-                style={{ cursor: saving ? "default" : "pointer", display: "flex", alignItems: "center", gap: 8, background: C.action, opacity: saving ? 0.7 : 1, border: "none", borderRadius: 8, padding: "11px 20px", fontSize: 14, fontWeight: 600, color: C.onAction }}
-              >
-                {saving && <Spinner />}
-                {saving ? "Saving…" : "Save to plan"}
-              </button>
-            )}
-            {canSend && (
-              <button
-                onClick={sendDisabled ? undefined : sendToDevice}
-                disabled={sendDisabled}
-                title={
-                  dayPassed
-                    ? "This day has passed"
-                    : sent
-                      ? "On your intervals.icu calendar, on its way to the watch"
-                      : "Send this workout to your watch through intervals.icu"
-                }
-                style={{
-                  cursor: sendDisabled ? "default" : "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  background: C.fit,
-                  opacity: dayPassed ? 0.45 : sending || sent ? 0.7 : 1,
-                  border: "none",
-                  borderRadius: 8,
-                  padding: "11px 20px",
-                  fontSize: 14,
-                  fontWeight: 600,
-                  color: C.onAction,
-                }}
-              >
-                {sending && <Spinner />}
-                {sending ? "Sending…" : sent ? "Sent" : "Send to device"}
-              </button>
-            )}
-            {onAskCoach && (
-              <button
-                onClick={() => {
-                  onAskCoach();
-                  onClose();
-                }}
-                title="Ask coach"
-                aria-label="Ask coach"
-                style={{ cursor: "pointer", background: C.action, border: "none", borderRadius: 8, width: 44, height: 44, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", color: C.onAction }}
-              >
-                <ChatIcon />
-              </button>
-            )}
-          </div>
-        )}
+        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 12, padding: "16px 26px", borderTop: `1px solid ${C.modalBorder}`, background: C.bar, flex: "none" }}>
+          {onSave && (
+            <button
+              onClick={save}
+              disabled={saving}
+              title="Put this workout in your 7-day plan"
+              style={{ cursor: saving ? "default" : "pointer", display: "flex", alignItems: "center", gap: 8, background: C.action, opacity: saving ? 0.7 : 1, border: "none", borderRadius: 8, height: ACTION_HEIGHT, padding: "0 20px", fontSize: 14, fontWeight: 600, color: C.onAction }}
+            >
+              {saving && <Spinner />}
+              {saving ? "Saving…" : "Save to plan"}
+            </button>
+          )}
+          {canSend && (
+            <IconButton
+              icon={sent ? "check" : "device"}
+              background={C.fit}
+              onClick={sendToDevice}
+              busy={sending}
+              disabled={sent || dayPassed}
+              dimmed={dayPassed}
+              label={
+                dayPassed
+                  ? "Send to device: this day has passed"
+                  : sent
+                    ? "Sent: on your intervals.icu calendar, on its way to the watch"
+                    : sending
+                      ? "Sending to device"
+                      : "Send to device, through intervals.icu"
+              }
+            />
+          )}
+          <IconButton icon="download" onClick={exportFit} busy={exporting} label="Export as a .fit workout file" />
+          {onAskCoach && (
+            <IconButton
+              icon="chat"
+              label="Ask coach"
+              onClick={() => {
+                onAskCoach();
+                onClose();
+              }}
+            />
+          )}
+        </div>
       </ModalShell>
     </ModalScrim>
   );

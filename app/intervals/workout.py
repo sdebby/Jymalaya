@@ -33,6 +33,7 @@ the segment's name first, then from its zone and its place in the session
 from __future__ import annotations
 
 import re
+from typing import NamedTuple
 
 SPORT_TYPE = {"swim": "Swim", "bike": "Ride", "run": "Run", "strength": "WeightTraining"}
 
@@ -98,6 +99,48 @@ def session_to_event(date: str, session_index: int, session: dict, profile: dict
     }
 
 
+class Step(NamedTuple):
+    """One step for the watch, before its target is worked out."""
+
+    cue: str
+    minutes: float
+    zone: str | None
+    target_power_w: str | None
+    intensity: str
+
+
+def session_steps(session: dict) -> list[Step]:
+    """
+    The session's steps, one per structure segment, shared by the intervals.icu
+    text and the .fit export (fit_workout.py). Raises ValueError when there is
+    no duration anywhere to build a step from.
+    """
+    # Only the segments that become steps, so "first" and "last" in _intensity
+    # mean the first and last step the watch gets.
+    segments = [
+        seg
+        for seg in session.get("structure") or []
+        if isinstance(seg, dict) and format_duration(seg.get("duration_min")) is not None
+    ]
+    if segments:
+        return [
+            Step(
+                _cue(seg.get("segment")),
+                seg["duration_min"],
+                seg.get("zone"),
+                seg.get("target_power_w"),
+                _intensity(segments, i),
+            )
+            for i, seg in enumerate(segments)
+        ]
+    # No usable structure: one step for the whole session, with a target only
+    # when the session names a single zone.
+    if format_duration(session.get("duration_min")) is None:
+        raise ValueError("This session has no duration to build a workout from.")
+    zones = list((session.get("zones_target") or {}).keys())
+    return [Step("", session["duration_min"], zones[0] if len(zones) == 1 else None, None, "active")]
+
+
 def workout_text(session: dict, profile: dict) -> str:
     """
     The event description, kept short for the watch: a "Run intervals" heading,
@@ -106,28 +149,15 @@ def workout_text(session: dict, profile: dict) -> str:
     ValueError when there is no duration anywhere to build a step from.
     """
     discipline = str(session.get("discipline") or "").lower()
-    # Only the segments that become steps, so "first" and "last" in _intensity
-    # mean the first and last step the watch gets.
-    segments = [
-        seg
-        for seg in session.get("structure") or []
-        if isinstance(seg, dict) and format_duration(seg.get("duration_min")) is not None
+    steps = [
+        _step_line(
+            step.cue,
+            format_duration(step.minutes),
+            step_target(discipline, step.zone, step.target_power_w, profile),
+            step.intensity,
+        )
+        for step in session_steps(session)
     ]
-    steps = []
-    for i, seg in enumerate(segments):
-        duration = format_duration(seg.get("duration_min"))
-        target = step_target(discipline, seg.get("zone"), seg.get("target_power_w"), profile)
-        steps.append(_step_line(_cue(seg.get("segment")), duration, target, _intensity(segments, i)))
-
-    if not steps:
-        # No usable structure: one step for the whole session, with a target
-        # only when the session names a single zone.
-        duration = format_duration(session.get("duration_min"))
-        if duration is None:
-            raise ValueError("This session has no duration to send to the watch.")
-        zones = list((session.get("zones_target") or {}).keys())
-        target = step_target(discipline, zones[0], None, profile) if len(zones) == 1 else None
-        steps.append(_step_line("", duration, target, "active"))
 
     heading = _heading(discipline, session.get("type"))
     benefit = _benefit(session)
@@ -241,12 +271,13 @@ def _intensity(segments: list[dict], i: int) -> str:
 MAX_PATTERN = 3
 
 
-def _fold_repeats(lines: list[str]) -> list[list[str]]:
+def _fold_repeats(lines: list) -> list[list]:
     """
     Step lines as blocks: runs of single steps, and repeats opened by an "Nx"
     line. intervals.icu ends a repeat at a blank line, so the caller joins the
     blocks with one. Lines are compared as rendered: _cue has already dropped
-    the rep numbers, and notes never reach a line.
+    the rep numbers, and notes never reach a line. The .fit export folds its own
+    step tuples through here, so both outputs repeat the same way.
     """
     blocks: list[list[str]] = []
     loose: list[str] = []
@@ -357,6 +388,15 @@ def step_target(discipline: str, zone, target_power_w, profile: dict) -> str | N
 
 
 def _bike_target(zones: list[str] | None, target_power_w, ftp: float | None) -> str | None:
+    watts = bike_watts(zones, target_power_w, ftp)
+    if watts is None:
+        return None
+    lo, hi = watts
+    return f"{hi}w" if lo == hi else f"{lo}-{hi}w"
+
+
+def bike_watts(zones: list[str] | None, target_power_w, ftp: float | None) -> tuple[int, int] | None:
+    """A bike step's (low, high) watts, or None for a step with no target."""
     # The watts Claude wrote win over the zone: they are what the modal shows.
     m = _WATTS_RE.match(str(target_power_w or ""))
     if m:
@@ -371,9 +411,7 @@ def _bike_target(zones: list[str] | None, target_power_w, ftp: float | None) -> 
     else:
         return None
     lo, hi = round(lo), round(hi)
-    if hi <= 0:
-        return None
-    return f"{hi}w" if lo == hi else f"{lo}-{hi}w"
+    return (lo, hi) if hi > 0 else None
 
 
 def _mmss(seconds: float) -> str:
