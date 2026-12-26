@@ -1329,7 +1329,10 @@ notes above hold only within a page and on the phone.
   unknown hash), `#week` (Past Training over Predicted Week, the athlete's
   ask), `#sports` (disciplines, distributions),
   `#calendar` (events, season plan, the month calendar, Training Days). `SideMenu.tsx` also opens
-  Settings and counts down to the primary event.
+  Settings and counts down to the primary event. The arrow by its logo minimizes
+  it (2026-12-26, the athlete's ask) from 216 to a 64px rail of icons (`MenuIcon.tsx`)
+  for the pages and Settings, with no event countdown (both the athlete's call);
+  remembered in `tricoach.sideMenuCollapsed`.
   (2) **The coach chat shows on Next week only (2026-12-26, the athlete's
   call) but stays mounted, hidden, on every page**, so changing page never drops a
   conversation, an in-flight answer or an attachment. Ask coach from another page
@@ -2014,10 +2017,13 @@ defaults and capping quality sessions.
   athlete picks their goal's emoji) and plain typographic control glyphs
   already in the design (the close-button cross, the settings gear, and the
   up/down arrow that folds the Season plan panel -- the athlete asked for it
-  on 2026-10-25 in place of "Hide"/"Show"), and the two-bubble Ask coach
+  on 2026-10-25 in place of "Hide"/"Show"; the side menu's minimize arrow is the
+  same kind), and the two-bubble Ask coach
   mark (`ChatIcon.tsx`, 2026-11-14, the athlete's pick) on the session and
   workout modals and the Predicted Week cards, tooltip and `aria-label`
-  "Ask coach". The Season plan's small "Ask coach" buttons stay words.
+  "Ask coach", and the minimized side menu's page and Settings icons
+  (`MenuIcon.tsx`, 2026-12-26, the athlete's ask; the open menu stays words).
+  The Season plan's small "Ask coach" buttons stay words.
 
 ## Guardrails the AI plan must never violate (PRD §7.7)
 

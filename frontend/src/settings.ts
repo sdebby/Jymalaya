@@ -75,6 +75,26 @@ export function saveSeasonCollapsed(collapsed: boolean): void {
   }
 }
 
+// Whether the desktop side menu is minimized to its slim rail. Per browser,
+// remembered across reloads; default open.
+const MENU_COLLAPSED_KEY = "tricoach.sideMenuCollapsed";
+
+export function loadMenuCollapsed(): boolean {
+  try {
+    return localStorage.getItem(MENU_COLLAPSED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function saveMenuCollapsed(collapsed: boolean): void {
+  try {
+    localStorage.setItem(MENU_COLLAPSED_KEY, String(collapsed));
+  } catch {
+    /* ignore quota / private-mode errors */
+  }
+}
+
 // Local-time weekday for a "YYYY-MM-DD" string (avoids UTC-parse off-by-one).
 export function weekdayOf(dateStr: string): number {
   const [y, m, d] = dateStr.split("-").map(Number);

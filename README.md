@@ -18,7 +18,7 @@ The screenshots show sample data, not a real athlete's.
 
 ### Four pages
 A side menu opens the four pages and Settings, and counts down to your next
-race.
+race. The arrow by its logo minimizes it.
 
 - **Trends**: this week's totals, eight weeks on one time axis, and the sessions
   coming up.

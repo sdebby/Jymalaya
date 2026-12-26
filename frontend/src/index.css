@@ -480,6 +480,25 @@ body.session-dragging [data-plan-refused="true"] * {
   color: var(--c-text);
   font-weight: 700;
 }
+/* The arrow that minimizes the side menu. */
+.menu-toggle {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--c-muted2);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.menu-toggle:hover {
+  background: var(--c-pageBg);
+  color: var(--c-text);
+}
 .head-button {
   display: flex;
   align-items: center;
@@ -526,6 +545,7 @@ body.session-dragging [data-plan-refused="true"] * {
   background: var(--c-inner);
 }
 .side-link:focus-visible,
+.menu-toggle:focus-visible,
 .head-button:focus-visible,
 .cal-entry:focus-visible,
 .cal-month:focus-visible,
