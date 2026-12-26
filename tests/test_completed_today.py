@@ -7,8 +7,15 @@ _drop_completed_sessions enforces it after generation. Fakes only.
 
 from __future__ import annotations
 
+import json
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+
+import app.recommend_service as reco
+from app import plan_requests, prescribed, sync_service
 from app.ai import claude
-from app.recommend_service import _drop_completed_sessions
+from app.recommend_service import _drop_completed_sessions, settle_requested_today
 
 TODAY = "2026-09-28"
 TOMORROW = "2026-09-29"
@@ -103,3 +110,164 @@ def test_rule_5_never_asks_for_a_session():
     assert "day's notes" not in rule
     assert "NEVER emit it as a session" in rule
     assert '"summary" or "coach_notes"' in rule
+
+
+# --- a session the athlete asked for, done today ----------------------------
+# The 2026-12-26 case: a requested 90-min ride, a 98-min ride synced, and the
+# tile still showing the ride as planned because requested days are copied back.
+NOW = date.today()
+NOW_ISO = NOW.isoformat()
+RIDE = {"discipline": "bike", "title": "Z2 aerobic ride", "duration_min": 90.0, "estimated_tss": 60.0}
+SWIM = {"discipline": "swim", "title": "Technique swim", "duration_min": 45, "estimated_tss": 30}
+
+
+def _done(discipline="bike", minutes=98, day=NOW_ISO, activity_id="999"):
+    return {"activity_id": activity_id, "date": day, "discipline": discipline, "duration_sec": minutes * 60}
+
+
+@pytest.fixture()
+def requested(tmp_path, monkeypatch):
+    """Seed today's request, the cached plan and the ledger; read them back."""
+    plan_file = tmp_path / "latest_recommendation.json"
+    monkeypatch.setattr(reco, "LATEST_FILE", plan_file)
+
+    class Store:
+        def seed(self, *sessions):
+            plan = {
+                "days": [
+                    {"date": NOW_ISO, "is_rest_day": False, "sessions": list(sessions), "athlete_requested": True},
+                    {"date": (NOW + timedelta(days=1)).isoformat(), "is_rest_day": False, "sessions": [RIDE]},
+                ]
+            }
+            plan_file.write_text(json.dumps(plan), encoding="utf-8")
+            plan_requests.pin_days(plan, [NOW_ISO], "Make it a 1:30 ride")
+            prescribed.record_plan(plan, done_today=False)
+
+        def today(self):
+            return json.loads(plan_file.read_text(encoding="utf-8"))["days"][0]
+
+        def tomorrow(self):
+            return json.loads(plan_file.read_text(encoding="utf-8"))["days"][1]
+
+        def request(self):
+            return next((r for r in plan_requests.active_requests() if r["date"] == NOW_ISO), None)
+
+    return Store()
+
+
+def test_a_done_requested_session_leaves_the_request_and_the_plan(requested):
+    requested.seed(RIDE)
+    assert settle_requested_today([_done()]) == ["Z2 aerobic ride"]
+    assert requested.request() is None
+    assert requested.today()["sessions"] == []
+    assert "athlete_requested" not in requested.today()
+    assert requested.tomorrow()["sessions"] == [RIDE]
+    # What was asked stays on record: the ride is judged against it.
+    assert prescribed.load_ledger()[NOW_ISO]["sessions"] == [RIDE]
+
+
+def test_the_rest_of_a_requested_day_stays_requested(requested):
+    requested.seed(RIDE, SWIM)
+    settle_requested_today([_done()])
+    assert requested.request()["sessions"] == [SWIM]
+    assert requested.request()["notes"] == ["Make it a 1:30 ride"]
+    assert requested.today()["sessions"] == [SWIM]
+    assert requested.today()["athlete_requested"] is True
+
+
+@pytest.mark.parametrize(
+    "workout",
+    [
+        _done("run"),
+        _done(minutes=30),
+        _done(day=(NOW - timedelta(days=1)).isoformat()),
+    ],
+    ids=["other sport", "much shorter", "yesterday"],
+)
+def test_a_workout_that_is_not_the_requested_one_changes_nothing(requested, workout):
+    requested.seed(RIDE)
+    assert settle_requested_today([workout]) == []
+    assert requested.request()["sessions"] == [RIDE]
+    assert requested.today()["sessions"] == [RIDE]
+
+
+def test_a_requested_day_off_stays_requested(requested):
+    requested.seed()
+    assert settle_requested_today([_done()]) == []
+    assert requested.request()["sessions"] == []
+
+
+def test_no_request_or_no_plan_file_is_safe(requested):
+    assert settle_requested_today([_done()]) == []
+    requested.seed(RIDE)
+    reco.LATEST_FILE.unlink()
+    assert settle_requested_today([_done()]) == ["Z2 aerobic ride"]
+    assert requested.request() is None
+
+
+def _sync(monkeypatch, tmp_path, stored_ids=()):
+    """run_sync over fakes with today's ride; returns (summary, requests at plan time)."""
+
+    class FakeRepo:
+        def query(self, flux):
+            return [{"activity_id": i} for i in stored_ids] if "distinct" in flux else []
+
+        def write_workouts(self, w):
+            return len(w)
+
+        def write_workout_detail(self, w):
+            return 0
+
+        def write_daily_load(self, rows):
+            pass
+
+        def write_vo2max(self, rows):
+            return 0
+
+        def write_recovery(self, rows):
+            return 0
+
+        def close(self):
+            pass
+
+    start = datetime.now(timezone.utc).strftime("%H:%M:%S")
+    monkeypatch.setattr(sync_service, "STATUS_FILE", tmp_path / "sync_status.json")
+    monkeypatch.setattr(sync_service, "InfluxRepo", FakeRepo)
+    monkeypatch.setattr(sync_service, "get_athlete_profile", lambda: {})
+    monkeypatch.setattr(sync_service, "_plan_is_current", lambda: False)
+    monkeypatch.setattr(sync_service, "pull_vo2max", lambda **kw: [])
+    monkeypatch.setattr(
+        sync_service, "pull_activities",
+        lambda **kw: [{"activityId": 999, "startTimeLocal": f"{NOW_ISO} {start}"}],
+    )
+    monkeypatch.setattr(sync_service, "parse_activities", lambda raw: [_done()])
+    at_plan_time = []
+    monkeypatch.setattr(
+        reco, "run_recommendation", lambda **kw: at_plan_time.append(plan_requests.active_requests()) or {}
+    )
+    return sync_service.run_sync(), at_plan_time
+
+
+def test_sync_closes_the_session_before_planning(requested, monkeypatch, tmp_path):
+    requested.seed(RIDE)
+    summary, at_plan_time = _sync(monkeypatch, tmp_path)
+    assert summary["status"] == "ok"
+    assert at_plan_time == [[]]
+
+
+def test_a_workout_synced_earlier_does_not_close_a_later_request(requested, monkeypatch, tmp_path):
+    # The ride was already stored when the athlete asked for a second one.
+    requested.seed(RIDE)
+    _sync(monkeypatch, tmp_path, stored_ids=["999"])
+    assert requested.request()["sessions"] == [RIDE]
+    assert requested.today()["sessions"] == [RIDE]
+
+
+def test_a_failure_here_never_fails_the_sync(requested, monkeypatch, tmp_path):
+    def boom(workouts):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(reco, "settle_requested_today", boom)
+    summary, at_plan_time = _sync(monkeypatch, tmp_path)
+    assert summary["status"] == "ok" and summary["recommendation"] == "generated"
+    assert len(at_plan_time) == 1

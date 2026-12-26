@@ -89,6 +89,37 @@ def _clear_pre_race_day(
     return cleared
 
 
+def _without_done(sessions: list, done: list[dict]) -> tuple[list, list[str]]:
+    """
+    Split a day's sessions into (still to do, titles of the ones `done` covers).
+
+    A session matches a logged workout of the same discipline and a similar
+    duration -- within the larger of 10 min or 25% of the logged one. Discipline
+    alone is not enough: it would delete the race on race morning after a
+    shakeout jog, or a real second session. Each logged workout ({"discipline",
+    "duration_min"}) cancels at most one session.
+    """
+    done = list(done)
+    remaining, dropped = [], []
+    for session in sessions or []:
+        match = None
+        if isinstance(session, dict):
+            minutes = session.get("duration_min") or 0
+            for w in done:
+                logged = w.get("duration_min") or 0
+                if w.get("discipline") == session.get("discipline") and abs(
+                    minutes - logged
+                ) <= max(10, logged * 0.25):
+                    match = w
+                    break
+        if match is None:
+            remaining.append(session)
+        else:
+            done.remove(match)
+            dropped.append(session.get("title") or session.get("discipline") or "session")
+    return remaining, dropped
+
+
 def _drop_completed_sessions(
     plan: dict, payload: dict, keep: frozenset[str] | set[str] = frozenset()
 ) -> list[str]:
@@ -102,12 +133,9 @@ def _drop_completed_sessions(
     counts it twice, so this is enforced here as well. Returns the dropped
     session titles, for the log.
 
-    A session matches a logged workout of the same discipline and a similar
-    duration -- within the larger of 10 min or 25% of the logged one. Discipline
-    alone is not enough: it would delete the race on race morning after a
-    shakeout jog, or a real second session. Each logged workout cancels at most
-    one session. `keep` are athlete-requested dates, left alone as in
-    _enforce_rest_days.
+    _without_done has the matching rule. `keep` are athlete-requested dates,
+    left alone as in _enforce_rest_days: settle_requested_today has already
+    closed what was done there, so what a request still holds is still to do.
     """
     today = payload.get("today_date")
     if not today or today in keep:
@@ -123,25 +151,54 @@ def _drop_completed_sessions(
     for day in plan.get("days") or []:
         if not isinstance(day, dict) or day.get("date") != today:
             continue
-        remaining = []
-        for session in day.get("sessions") or []:
-            match = None
-            if isinstance(session, dict):
-                minutes = session.get("duration_min") or 0
-                for w in done:
-                    logged = w.get("duration_min") or 0
-                    if w.get("discipline") == session.get("discipline") and abs(
-                        minutes - logged
-                    ) <= max(10, logged * 0.25):
-                        match = w
-                        break
-            if match is None:
-                remaining.append(session)
-            else:
-                done.remove(match)
-                dropped.append(session.get("title") or session.get("discipline") or "session")
-        day["sessions"] = remaining
+        day["sessions"], found = _without_done(day.get("sessions"), done)
+        dropped += found
     return dropped
+
+
+def settle_requested_today(workouts: list[dict], today: date | None = None) -> list[str]:
+    """
+    Close the sessions the athlete had asked for today that these workouts did.
+
+    A requested day is copied back into every new plan, so without this a
+    requested session stays on today's tile after it is done, is counted twice
+    by the load projection, and the next sync asks whether to keep it. The done
+    sessions leave the saved request (which goes when nothing is left) and today
+    in the cached plan, so the tile is right even if no new plan follows.
+
+    `workouts` must be the ones that have just arrived, never ones already
+    stored: each closes a session once, and a second ride asked for after the
+    first was synced stays. The prescribed ledger is deliberately not written:
+    it keeps the session the workout is judged against. Returns the closed
+    session titles.
+    """
+    today_iso = (today or date.today()).isoformat()
+    done = [
+        {"discipline": w.get("discipline"), "duration_min": (w.get("duration_sec") or 0) / 60}
+        for w in workouts
+        if w.get("date") == today_iso
+    ]
+    if not done:
+        return []
+    request = next((r for r in plan_requests.active_requests(today) if r["date"] == today_iso), None)
+    if request is None:
+        return []
+    remaining, closed = _without_done(request["sessions"], done)
+    if not closed:
+        return []
+    plan_requests.replace_sessions(today_iso, remaining)
+
+    plan = latest_recommendation()
+    if isinstance(plan, dict):
+        for day in plan.get("days") or []:
+            if isinstance(day, dict) and day.get("date") == today_iso:
+                day["sessions"] = copy.deepcopy(remaining)
+                if not remaining:
+                    day.pop("athlete_requested", None)
+                LATEST_FILE.write_text(json.dumps(plan, indent=2), encoding="utf-8")
+                break
+    log.info("Requested sessions done today: %s", ", ".join(closed))
+    return closed
 
 
 def _apply_athlete_requests(plan: dict, requested: list[dict]) -> list[str]:

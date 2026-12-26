@@ -14,7 +14,8 @@ recommend_service copies them back over Claude's output -- the same
 enforce-in-code split as _enforce_rest_days.
 
 A request lives until its day has passed, and never longer than MAX_AGE_DAYS:
-a request for a day that is over can no longer shape any plan.
+a request for a day that is over can no longer shape any plan. It ends sooner
+when the workout is done: the sync takes a finished session out of it.
 """
 
 from __future__ import annotations
@@ -79,6 +80,24 @@ def pin_days(plan: dict, dates: list[str], note: str | None = None) -> None:
             "notes": notes[-MAX_NOTES:],
             "requested_at": now,
         }
+    _save(data)
+
+
+def replace_sessions(day_date: str, sessions: list[dict]) -> None:
+    """
+    Set what a saved request still asks for, once part of it is done
+    (recommend_service.settle_requested_today). Its notes and age stay; with no
+    session left the request is fulfilled and deleted -- an empty list would
+    mean a day off the athlete asked for.
+    """
+    data = _load()
+    entry = data.get(day_date)
+    if not isinstance(entry, dict):
+        return
+    if sessions:
+        entry["sessions"] = copy.deepcopy(sessions)
+    else:
+        del data[day_date]
     _save(data)
 
 
