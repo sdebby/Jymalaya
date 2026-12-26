@@ -79,7 +79,8 @@ the prompt.
 You can drag a session to another day, a recovery day included. The plan changes you asked for survive
 the next re-plan. Send to device puts a session on your intervals.icu
 calendar as a structured workout, and intervals.icu passes it on to Garmin
-Connect and your watch.
+Connect and your watch. You can also export any planned session, or a workout
+the coach drew in the chat, as a `.fit` workout file.
 
 ![The last 7 days and the next 7](media/next-week.png)
 

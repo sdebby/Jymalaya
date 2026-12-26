@@ -285,6 +285,15 @@ class DeviceSendIn(BaseModel):
     session_index: int = Field(ge=0)
 
 
+class FitExportIn(BaseModel):
+    """One session to download as a .fit workout (POST /device/fit). The session
+    itself, not its place in the plan: a workout the coach only proposed in the
+    chat can be exported before it is saved."""
+
+    date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    session: dict
+
+
 class SessionMoveIn(BaseModel):
     """A planned session dragged to another day (POST /recommend/move-session)."""
 

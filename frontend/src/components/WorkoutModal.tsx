@@ -4,7 +4,7 @@ import { km, monthDay, pace, speedKmh } from "../format";
 import { useModalKeys } from "../useModalKeys";
 import { api } from "../api";
 import { Spinner } from "./TopBar";
-import { ChatIcon } from "./ChatIcon";
+import { ACTION_HEIGHT, IconButton } from "./IconButton";
 import {
   BodyText,
   Chip,
@@ -254,7 +254,8 @@ export function WorkoutModal({
               opacity: analyzing ? 0.7 : 1,
               border: "none",
               borderRadius: 8,
-              padding: "11px 20px",
+              height: ACTION_HEIGHT,
+              padding: "0 20px",
               fontSize: 14,
               fontWeight: 600,
               color: C.onAction,
@@ -264,17 +265,14 @@ export function WorkoutModal({
             {analyzing ? "Analyzing…" : analysis ? "Re-analyze" : "Analyze workout"}
           </button>
           {onAskCoach && (
-            <button
+            <IconButton
+              icon="chat"
+              label="Ask coach"
               onClick={() => {
                 onAskCoach();
                 onClose();
               }}
-              title="Ask coach"
-              aria-label="Ask coach"
-              style={{ cursor: "pointer", background: C.action, border: "none", borderRadius: 8, width: 44, height: 44, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", color: C.onAction }}
-            >
-              <ChatIcon />
-            </button>
+            />
           )}
         </div>
       </ModalShell>
