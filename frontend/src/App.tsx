@@ -12,6 +12,7 @@ import { PlanRequestsModal } from "./components/PlanRequestsModal";
 import { EventRow } from "./components/EventRow";
 import { TrainingLoadAndKpis, RecoveryTrends, Disciplines, Distributions, PastWeek, PredictedWeek, LoadFocusRow, type ChatDropHint } from "./components/Sections";
 import { ProgressRow } from "./components/ProgressRow";
+import { FitnessAgeCard } from "./components/FitnessAgeCard";
 import { MonthCalendar } from "./components/MonthCalendar";
 import { TrainingDays } from "./components/TrainingDays";
 import { SeasonPlan, type SeasonCreateOpts } from "./components/SeasonPlan";
@@ -229,7 +230,12 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
     disciplines: <Disciplines workouts={workouts} />,
     distributions: <Distributions vm={vm} />,
     focus: <LoadFocusRow vm={vm} />,
-    progress: <ProgressRow workouts={workouts} />,
+    progress: (
+      <>
+        <ProgressRow workouts={workouts} />
+        <FitnessAgeCard workouts={workouts} />
+      </>
+    ),
     past: <PastWeek workouts={workouts} onAskCoach={askCoach} onChatDropHint={setChatDropHint} />,
     predicted: (
       <PredictedWeek

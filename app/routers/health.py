@@ -11,6 +11,7 @@ from app.influx.client import InfluxRepo, drop_split_brick_parents
 from app.influx.queries import (
     daily_load_last_n_days,
     effort_samples_last_n_days,
+    fitness_age_last_n_days,
     recovery_last_n_days,
     vo2max_last_n_days,
     workouts_last_n_days,
@@ -99,6 +100,21 @@ def metrics_recovery(days: int = 28):
     repo = InfluxRepo()
     try:
         return repo.query(recovery_last_n_days(days))
+    finally:
+        repo.close()
+
+
+@router.get("/metrics/fitness-age")
+def metrics_fitness_age(days: int = 366):
+    """
+    Garmin's fitness age over the last `days` days: [{time, fitness_age,
+    achievable_age?, actual_age?}] oldest first, in years. Weekly readings for
+    the backfilled year, daily since. `time` is midnight UTC, the calendar day
+    itself, as for /metrics/vo2max. Dashboard only.
+    """
+    repo = InfluxRepo()
+    try:
+        return repo.query(fitness_age_last_n_days(days))
     finally:
         repo.close()
 

@@ -96,6 +96,21 @@ from(bucket: "{_bucket()}")
 '''
 
 
+def fitness_age_last_n_days(days: int) -> str:
+    """
+    Garmin's fitness age over the last `days` days, one row per reading:
+    {time, fitness_age, achievable_age?, actual_age?}, points at midnight UTC.
+    """
+    return f'''
+from(bucket: "{_bucket()}")
+  |> range(start: -{days}d)
+  |> filter(fn: (r) => r._measurement == "fitness_age")
+  |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
+  |> group()
+  |> sort(columns: ["_time"])
+'''
+
+
 def latest_recovery_point() -> str:
     """
     The newest stored recovery point, or no rows when none is stored. The sync

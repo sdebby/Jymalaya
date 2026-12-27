@@ -61,6 +61,7 @@ def _no_recovery_pull(monkeypatch):
     """
     monkeypatch.setattr(sync_service, "pull_recovery", lambda *a, **kw: [])
     monkeypatch.setattr(sync_service, "pull_sleep", lambda *a, **kw: [])
+    monkeypatch.setattr(sync_service, "pull_fitness_age", lambda *a, **kw: [])
 
 
 @pytest.fixture(autouse=True)

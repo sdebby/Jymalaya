@@ -221,6 +221,10 @@ one row under the distributions on the Progress page (the phone's Trends tab), e
 with a Run / Bike toggle, over the last 12 weeks. Display only. See the decisions
 bullet below.
 
+Also built (2026-12-27): **Fitness Age** -- a full-width card, the last row of the
+Progress page (the phone's Trends tab): Garmin's fitness age now and over 12 months.
+Display only. See the decisions bullet below.
+
 ## Authoritative spec
 
 `assets/PRD.md` (Jymalaya AI Coach v1.1) — full architecture, data model, TSS/CTL/ATL/TSB
@@ -1353,7 +1357,7 @@ notes above hold only within a page and on the phone.
   (1) **Pages are the URL hash** (`src/pages.ts`): `#trends` (called Status
   for its first day; the KPI tiles, the timeline, Coming up; also the fallback for an
   unknown hash), `#week` (Past Training over Predicted Week, the athlete's
-  ask), `#progress` (called Sports, `#sports`, until 2026-12-27; disciplines, distributions, the efficiency / best-efforts row),
+  ask), `#progress` (called Sports, `#sports`, until 2026-12-27; disciplines, distributions, the efficiency / best-efforts row, fitness age),
   `#calendar` (events, season plan, the month calendar, Training Days). `SideMenu.tsx` also opens
   Settings and counts down to the primary event. The arrow by its logo minimizes
   it (2026-12-26, the athlete's ask) from 216 to a 64px rail of icons (`MenuIcon.tsx`)
@@ -1412,6 +1416,23 @@ notes above hold only within a page and on the phone.
   Pace is drawn as speed, so faster is higher.
   (4) They are bests of normal training, not tests, and are **not sent to Claude**.
   `tests/test_best_efforts.py` pins the backend half.
+- **Fitness Age (2026-12-27, the athlete's pick: the trend, without the drivers)**:
+  `FitnessAgeCard.tsx`, `charts/FitnessAgeChart.tsx`, `src/fitnessAge.ts`. Things easy
+  to re-break:
+  (1) **Source**: `/fitnessage-service/fitnessage/v2/{date}` on the Personal API, one
+  request per day (`pull_fitness_age`, best effort like `pull_sleep`). The point sits
+  on `lastUpdated`, the day Garmin worked it out, not the day asked for.
+  (2) **Window** (`_fitness_age_days`): with none stored, one day a week over the last
+  52 weeks plus the incremental window; after that the incremental window only. So the
+  stored year is weekly, then daily, and the chart places readings by date, never by
+  index. A data reset backfills itself. Same "garmin" phase, no new key.
+  (3) **Storage**: measurement `fitness_age` (`fitness_age`, `achievable_age`,
+  `actual_age`, years), midnight UTC, served at `GET /api/metrics/fitness-age`.
+  Garmin gives no `achievable_age` while the athlete is about there: a gap in the
+  dashed line, never filled.
+  (4) Lower is younger, so a rise is red. A birthday lifts the number by itself (about
+  0.9 at 49), so the chart marks it, read off `actual_age`.
+  (5) **Not sent to Claude**; `tests/test_fitness_age.py` pins it.
 - **Month calendar (2026-12-26, the athlete's ask)**: `MonthCalendar.tsx` over the
   pure `src/monthCalendar.ts`, on the Calendar page and the phone's Load tab, above
   Training Days. Frontend only. Things easy to re-break:

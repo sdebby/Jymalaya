@@ -35,7 +35,7 @@ function SportToggle({ sport, onChange }: { sport: EffortSport; onChange: (s: Ef
 }
 
 // Swatches are drawn as on the chart: a filled or hollow dot, a line or dashes.
-function Key({ color, line, hollow, children }: { color: string; line?: string; hollow?: boolean; children: ReactNode }) {
+export function Key({ color, line, hollow, children }: { color: string; line?: string; hollow?: boolean; children: ReactNode }) {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
       {line ? (
@@ -48,7 +48,7 @@ function Key({ color, line, hollow, children }: { color: string; line?: string; 
   );
 }
 
-function KeyRow({ children }: { children: ReactNode }) {
+export function KeyRow({ children }: { children: ReactNode }) {
   return <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 14px", padding: "4px 13px 0", fontSize: 12, color: C.muted }}>{children}</div>;
 }
 

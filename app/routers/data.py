@@ -18,7 +18,7 @@ router = APIRouter(tags=["data"])
 def delete_all_data():
     """
     Wipe every point in the InfluxDB bucket (workouts and their FIT detail,
-    daily_load, vo2max, recovery, goals, athlete_profile mirror), the cached
+    daily_load, vo2max, recovery, fitness_age, goals, athlete_profile mirror), the cached
     plan file, the plan
     changes the athlete asked the coach for, the season plan, every cached
     workout analysis, and the prescribed-session ledger with its links.

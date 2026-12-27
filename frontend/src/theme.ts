@@ -73,6 +73,7 @@ const DARK = {
   hrv: "#c6e25a",
   restingHr: "#ff7c82", // = red
   sleep: "#b47cff",
+  fitnessAge: "#929cfa",
 
   // Season plan phases: one cool slate hue stepping in lightness, outlined in
   // phaseEdge; brackets in the hue gaps between the colours that mean something.
@@ -159,6 +160,7 @@ const LIGHT: Record<Token, string> = {
   hrv: "#5c7300",
   restingHr: "#bf2f38",
   sleep: "#8136d6",
+  fitnessAge: "#4f55c9",
 
   phaseBase: "#a9bac5",
   phaseBuild: "#7f96a5",

@@ -61,6 +61,15 @@ export interface RecoveryRow {
   sleep_sec?: number | null;
 }
 
+// Garmin's fitness age on one day, in years (GET /api/metrics/fitness-age).
+// `time` is midnight UTC, read the day off it as for Vo2maxRow.
+export interface FitnessAgeRow {
+  time: string;
+  fitness_age: number;
+  achievable_age?: number | null; // absent while Garmin gives none
+  actual_age?: number | null;
+}
+
 export interface LoadRow {
   time: string;
   ctl?: number;

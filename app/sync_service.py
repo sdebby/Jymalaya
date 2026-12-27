@@ -25,10 +25,17 @@ from datetime import date, datetime, timedelta, timezone
 
 from app.config import ROOT, get_athlete_profile
 from app.garmin.client import GarminPullError, pull_vo2max
-from app.garmin.personal_api import pull_activities, pull_recovery, pull_sleep, purge_fit_tmp
+from app.garmin.personal_api import (
+    pull_activities,
+    pull_fitness_age,
+    pull_recovery,
+    pull_sleep,
+    purge_fit_tmp,
+)
 from app.garmin.parser import parse_activities
 from app.influx.client import InfluxRepo, drop_split_brick_parents
 from app.influx.queries import (
+    fitness_age_last_n_days,
     latest_recovery_point,
     latest_sleep_point,
     oldest_workout_point,
@@ -143,6 +150,27 @@ def _sleep_start(repo: InfluxRepo, days: int) -> date:
         log.warning("Could not read the sleep window: %s", e, exc_info=True)
         return incremental
     return min(incremental, today - timedelta(days=SLEEP_BACKFILL_DAYS - 1))
+
+
+# The fitness age card's year, sampled weekly on the first pull: the number moves
+# slowly and Garmin answers one day per request.
+FITNESS_AGE_WEEKS = 52
+
+
+def _fitness_age_days(repo: InfluxRepo, days: int) -> list[date]:
+    """
+    Days to ask Garmin's fitness age for: every day of the incremental window,
+    plus one a week over the last year when none is stored (the first sync
+    after the feature landed, or after a data reset). Never raises.
+    """
+    today = date.today()
+    wanted = {today - timedelta(days=i) for i in range(max(1, days))}
+    try:
+        if not repo.query(fitness_age_last_n_days(7 * FITNESS_AGE_WEEKS)):
+            wanted |= {today - timedelta(weeks=i) for i in range(FITNESS_AGE_WEEKS + 1)}
+    except Exception as e:  # noqa: BLE001 -- best-effort, like the pull itself
+        log.warning("Could not read the fitness age window: %s", e, exc_info=True)
+    return sorted(wanted)
 
 
 # Live phase of the currently running sync, readable from /sync/status while
@@ -487,6 +515,12 @@ def _run_sync(days: int, keep_requests: bool = True) -> dict:
             recovery_rows = recovery_rows + pull_sleep(_sleep_start(repo, days))
         except Exception as e:  # noqa: BLE001 -- never let it break the sync
             log.warning("Sleep pull failed: %s", e, exc_info=True)
+        # Fitness age, same contract.
+        try:
+            fitness_age_rows = pull_fitness_age(_fitness_age_days(repo, days))
+        except Exception as e:  # noqa: BLE001 -- never let it break the sync
+            fitness_age_rows = []
+            log.warning("Fitness age pull failed: %s", e, exc_info=True)
 
         SYNC_PHASE["phase"] = "parsing"
         workouts = apply_tss(parse_activities(raw), profile)
@@ -526,6 +560,11 @@ def _run_sync(days: int, keep_requests: bool = True) -> dict:
         except Exception as e:  # noqa: BLE001 -- same contract as the pull
             recovery_written = 0
             log.warning("Recovery write failed: %s", e, exc_info=True)
+        try:
+            fitness_age_written = repo.write_fitness_age(fitness_age_rows)
+        except Exception as e:  # noqa: BLE001 -- same contract as the pull
+            fitness_age_written = 0
+            log.warning("Fitness age write failed: %s", e, exc_info=True)
 
         # Recompute the whole stored history (TSS/IF, swim pace, daily
         # CTL/ATL/TSB) from the current profile -- see the module docstring.
@@ -559,6 +598,7 @@ def _run_sync(days: int, keep_requests: bool = True) -> dict:
         "samples_written": samples_written,
         "vo2max_points": vo2max_written,
         "recovery_points": recovery_written,
+        "fitness_age_points": fitness_age_written,
         "brick_entries": bricks,
         "tss_gaps": gaps,
         "status": "ok",

@@ -21,6 +21,7 @@ WORKOUTS = "workouts"
 DAILY_LOAD = "daily_load"
 VO2MAX = "vo2max"
 RECOVERY = "recovery"  # daily HRV (ms) + resting HR (bpm) + sleep (s)
+FITNESS_AGE = "fitness_age"  # Garmin's estimate, years
 ATHLETE_PROFILE = "athlete_profile"
 # Events keep their pre-rename storage names -- the `goals` measurement and
 # `goal_id` tag -- so renaming them never orphans the athlete's saved events.
@@ -306,6 +307,25 @@ class InfluxRepo:
                     wrote = True
             if wrote:
                 points.append(p)
+        if points:
+            self._write.write(bucket=self._bucket, org=self._org, record=points)
+        return len(points)
+
+    def write_fitness_age(self, rows: list[dict]) -> int:
+        """
+        rows: {date: 'YYYY-MM-DD', fitness_age, achievable_age?, actual_age?}
+        (years). Midnight UTC from the calendar date, the write_vo2max
+        convention, so a re-pull overwrites each day in place.
+        """
+        points = []
+        for r in rows:
+            if not r.get("date") or r.get("fitness_age") is None:
+                continue
+            p = Point(FITNESS_AGE).time(_parse_date(r["date"]), WritePrecision.S)
+            for f in ("fitness_age", "achievable_age", "actual_age"):
+                if r.get(f) is not None:
+                    p.field(f, float(r[f]))
+            points.append(p)
         if points:
             self._write.write(bucket=self._bucket, org=self._org, record=points)
         return len(points)

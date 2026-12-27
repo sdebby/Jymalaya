@@ -24,7 +24,7 @@ race. The arrow by its logo minimizes it.
   coming up.
 - **Next week**: the last 7 days, the next 7, and the coach chat.
 - **Progress**: each sport on its own, week by week, with heart-rate zones, sleep,
-  aerobic efficiency and your best efforts.
+  aerobic efficiency, your best efforts and your fitness age.
 - **Calendar**: events, the season plan and your training month by month.
 
 There is a dark and a light theme, switched in Settings. On a phone the same
@@ -62,6 +62,8 @@ Progress page compares the last 8 weeks.
 - HRV, resting heart rate, run pace and running and cycling VO2max, on the
   same timeline as the training that moved them.
 - Average sleep per night for the last 8 weeks.
+- Garmin's fitness age over the last 12 months, beside the lowest it says you can
+  reach.
 - A month calendar of logged and planned sessions, with each week's TSS, hours,
   distance, CTL, ATL and TSB.
 - A 60-day grid of every training day, coloured by sport.
@@ -207,7 +209,7 @@ image. `.env.example` documents each key:
 
 | Key | Used for |
 | --- | --- |
-| `GARMIN_PERSONAL_API_KEY` | workouts, HRV, resting HR, sleep (required) |
+| `GARMIN_PERSONAL_API_KEY` | workouts, HRV, resting HR, sleep, fitness age (required) |
 | `ANTHROPIC_API_KEY` | plan, coach chat, workout analysis (required) |
 | `ANTHROPIC_MODEL`, `ANTHROPIC_ANALYSIS_MODEL`, `ANTHROPIC_COACH_MODEL` | Claude models for the plan, the workout analysis and the chat |
 | `GARMIN_EMAIL`, `GARMIN_PASSWORD` | VO2max (optional) |

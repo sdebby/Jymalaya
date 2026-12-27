@@ -1,6 +1,6 @@
 """
 Garmin's official Personal API: workouts, their FIT files, HRV, resting HR,
-nightly sleep and the avatar. VO2max has no endpoint here and stays on the unofficial library
+nightly sleep, fitness age and the avatar. VO2max has no endpoint here and stays on the unofficial library
 (app/garmin/client.py), which is now its only use.
 
 Auth is an API key the athlete creates on Garmin Connect's "Personal API Key"
@@ -73,6 +73,8 @@ _ZONE_SPORT = {"run": "RUNNING", "bike": "CYCLING", "swim": "SWIMMING"}
 _RHR_BOUNDS = (25.0, 120.0)
 # A night's sleep outside these bounds (seconds) is a watch artefact, not sleep.
 _SLEEP_BOUNDS = (3600, 16 * 3600)
+# Years; anything outside is not a fitness age.
+_AGE_BOUNDS = (10.0, 110.0)
 # Sleep has no working range endpoint (confirmed 2026-11-13: the sleep-service
 # stats range answers null), so one request per night, a few at a time.
 SLEEP_WORKERS = 4
@@ -633,4 +635,67 @@ def pull_sleep(start: date, end: date | None = None) -> list[dict]:
     by_day = {r["date"]: r for r in rows}
     out = sorted(by_day.values(), key=lambda r: r["date"])
     log.info("Sleep: %d of %d nights", len(out), len(days))
+    return out
+
+
+# -- fitness age ------------------------------------------------------------
+def _age(raw) -> float | None:
+    try:
+        v = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return round(v, 2) if _AGE_BOUNDS[0] <= v <= _AGE_BOUNDS[1] else None
+
+
+def parse_fitness_age(payload) -> dict | None:
+    """
+    {"date", "fitness_age", "achievable_age", "actual_age"} from
+    /fitnessage-service/fitnessage/v2/{date}, or None without a fitness age.
+
+    The date is `lastUpdated`, the day Garmin worked the number out, which can
+    be a day or two before the one asked for. `achievable_age` is None while
+    Garmin gives none (it stops once the athlete is about there).
+    """
+    if not isinstance(payload, dict):
+        return None
+    day = str(payload.get("lastUpdated") or "")[:10]
+    try:
+        date.fromisoformat(day)
+    except ValueError:
+        return None
+    age = _age(payload.get("fitnessAge"))
+    if age is None:
+        return None
+    return {
+        "date": day,
+        "fitness_age": age,
+        "achievable_age": _age(payload.get("achievableFitnessAge")),
+        "actual_age": _age(payload.get("chronologicalAge")),
+    }
+
+
+def _fitness_age_on(day: date) -> dict | None:
+    try:
+        return parse_fitness_age(_json(f"/fitnessage-service/fitnessage/v2/{day.isoformat()}"))
+    except PersonalApiError:
+        log.warning("Could not fetch fitness age for %s", day, exc_info=True)
+        return None
+
+
+def pull_fitness_age(days: list[date]) -> list[dict]:
+    """
+    Fitness age on each of `days`, oldest first, one request per day.
+    Best-effort like pull_sleep: a day that fails is skipped, no key returns [].
+    """
+    if not days or not has_key():
+        return []
+    try:
+        _token()  # fetch the token once, before the threads share it
+    except PersonalApiError:
+        log.warning("Could not fetch fitness age: no Personal API token", exc_info=True)
+        return []
+    with ThreadPoolExecutor(max_workers=SLEEP_WORKERS) as pool:
+        rows = [r for r in pool.map(_fitness_age_on, days) if r]
+    out = sorted({r["date"]: r for r in rows}.values(), key=lambda r: r["date"])
+    log.info("Fitness age: %d readings from %d days", len(out), len(days))
     return out
