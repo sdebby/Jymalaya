@@ -418,8 +418,6 @@ export interface SyncStatus {
   activity_count: number;
   status: string;
   error: string | null;
-  // True while a sync is blocked waiting for the Garmin MFA email code.
-  mfa_pending?: boolean;
   // Pipeline step of the currently running sync ("garmin" | "parsing" |
   // "metrics" | "coach"); null when no sync is running.
   sync_phase?: string | null;

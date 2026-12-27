@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 from app import sync_service
-from app.garmin.client import GarminPullError
+from app.garmin.personal_api import PersonalApiError
 
 
 def _iso_days_ago(n: int) -> str:
@@ -245,12 +245,12 @@ def test_failed_sync_preserves_last_sync(monkeypatch, tmp_path):
     monkeypatch.setattr(sync_service, "InfluxRepo", FakeRepo)
 
     def boom(**kw):
-        raise GarminPullError("login failed")
+        raise PersonalApiError("network", "Garmin is down", "Try again.")
 
     monkeypatch.setattr(sync_service, "pull_activities", boom)
     monkeypatch.setattr(sync_service, "pull_vo2max", lambda **kw: [])
 
-    with pytest.raises(GarminPullError):
+    with pytest.raises(PersonalApiError):
         sync_service.run_sync()
 
     st = sync_service.get_status()

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-import app.garmin.client as garmin_client
 import app.garmin.personal_api as personal_api
 import app.routers.athlete as athlete_router
 from main import app
@@ -37,14 +36,13 @@ def _fake_get(calls):
 
 
 def test_refresh_caches_image_and_skips_while_fresh(tmp_path, monkeypatch):
-    monkeypatch.setattr(garmin_client, "AVATAR_DIR", tmp_path)
     monkeypatch.setattr(personal_api, "AVATAR_DIR", tmp_path)
     calls: list[str] = []
     monkeypatch.setattr(personal_api.httpx, "get", _fake_get(calls))
     rows = [{"activityId": 1}, {"activityId": 2, "ownerProfileImageUrlLarge": "https://example.invalid/a"}]
 
     personal_api.refresh_avatar_from(rows)
-    cached = garmin_client.avatar_file()
+    cached = personal_api.avatar_file()
     assert cached is not None
     assert cached.suffix == ".png"
     assert cached.read_bytes() == PNG_BYTES
@@ -56,10 +54,9 @@ def test_refresh_caches_image_and_skips_while_fresh(tmp_path, monkeypatch):
 
 
 def test_refresh_never_raises_without_profile_image(tmp_path, monkeypatch):
-    monkeypatch.setattr(garmin_client, "AVATAR_DIR", tmp_path)
     monkeypatch.setattr(personal_api, "AVATAR_DIR", tmp_path)
     personal_api.refresh_avatar_from([{"activityId": 1}])
-    assert garmin_client.avatar_file() is None
+    assert personal_api.avatar_file() is None
 
 
 def test_avatar_endpoint(tmp_path, monkeypatch):

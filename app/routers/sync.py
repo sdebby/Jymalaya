@@ -1,6 +1,6 @@
 """
-Sync endpoints: trigger a Garmin sync, report its status, submit an MFA code,
-save a new Garmin Personal API key.
+Sync endpoints: trigger a Garmin sync, report its status, save a new Garmin
+Personal API key.
 """
 
 from __future__ import annotations
@@ -13,11 +13,9 @@ from fastapi import APIRouter, HTTPException
 
 from app import sync_service
 from app.config import ROOT
-from app.garmin import client as garmin_client
 from app.garmin import personal_api
-from app.garmin.client import GarminPullError
 from app.garmin.personal_api import PersonalApiError
-from app.models import GarminApiKey, MfaCode
+from app.models import GarminApiKey
 from app.sync_service import get_status, run_sync
 
 router = APIRouter(tags=["sync"])
@@ -39,39 +37,16 @@ def trigger_sync(keep_requests: bool = True):
         # {code, message, action}: the dashboard's Garmin error modal shows the
         # cause and the suggested action (a new key, or try again later).
         raise HTTPException(status_code=502, detail=e.detail()) from e
-    except GarminPullError as e:
-        # Clean, user-facing message (auth/MFA/rate-limit/network) -> 502.
-        raise HTTPException(status_code=502, detail=str(e)) from e
 
 
 @router.get("/sync/status")
 def sync_status():
-    # mfa_pending and sync_phase are live process state, not part of the persisted
-    # snapshot: mfa_pending is true only while a sync is blocked waiting for the
-    # Garmin email code; sync_phase names the pipeline step a running sync is in.
+    # sync_phase is live process state, not part of the persisted snapshot: the
+    # pipeline step a running sync is in.
     return {
         **get_status(),
-        "mfa_pending": garmin_client.MFA_STATE["pending"],
         "sync_phase": sync_service.SYNC_PHASE["phase"],
     }
-
-
-@router.post("/sync/mfa")
-def submit_mfa(body: MfaCode):
-    """
-    Hand the emailed Garmin MFA code to the sync that is currently waiting for it
-    (the dashboard's code-entry modal posts here). Writes the code to the file
-    _prompt_mfa polls; rejected when no MFA challenge is pending, because
-    _prompt_mfa deletes any pre-existing file as stale.
-    """
-    code = body.code.strip()
-    if not re.fullmatch(r"\d{4,8}", code):
-        raise HTTPException(status_code=400, detail="The MFA code must be 4-8 digits.")
-    if not garmin_client.MFA_STATE["pending"]:
-        raise HTTPException(status_code=409, detail="No MFA challenge is pending.")
-    garmin_client.MFA_CODE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    garmin_client.MFA_CODE_FILE.write_text(code, encoding="utf-8")
-    return {"submitted": True}
 
 
 @router.put("/garmin/api-key")

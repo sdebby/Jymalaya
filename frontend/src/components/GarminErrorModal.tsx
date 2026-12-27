@@ -6,7 +6,7 @@ import { useModalKeys } from "../useModalKeys";
 // Shown when a sync failed on Garmin's Personal API. It names the cause and the
 // suggested action: for a missing, expired or revoked key, a field to paste a
 // new one (checked with Garmin, saved to .env, then the sync runs again); for
-// Garmin or the network being down, a retry. Same frame as MfaModal.
+// Garmin or the network being down, a retry.
 export function GarminErrorModal({
   failure,
   onClose,

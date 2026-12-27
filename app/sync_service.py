@@ -5,10 +5,9 @@ Records a status snapshot for GET /sync/status.
 
 Syncs are incremental: the first sync into an empty store (a new install, or
 after a full data reset) pulls FIRST_SYNC_DAYS (60); later runs only pull since
-the last successful sync (plus a small overlap). Workouts come from
+the last successful sync (plus a small overlap). Everything comes from
 Garmin's Personal API (app/garmin/personal_api.py); a workout's FIT file is
 fetched, stored as samples and deleted only while it has no stored samples.
-VO2max alone still comes from the garminconnect library.
 
 Every sync also recomputes TSS/IF (and swim moving pace) for ALL stored
 workouts from the current athlete profile, not just the pulled window, so
@@ -24,12 +23,13 @@ import logging
 from datetime import date, datetime, timedelta, timezone
 
 from app.config import ROOT, get_athlete_profile
-from app.garmin.client import GarminPullError, pull_vo2max
 from app.garmin.personal_api import (
+    PersonalApiError,
     pull_activities,
     pull_fitness_age,
     pull_recovery,
     pull_sleep,
+    pull_vo2max,
     purge_fit_tmp,
 )
 from app.garmin.parser import parse_activities
@@ -174,8 +174,8 @@ def _fitness_age_days(repo: InfluxRepo, days: int) -> list[date]:
 
 
 # Live phase of the currently running sync, readable from /sync/status while
-# run_sync blocks in another request thread (same GIL-atomicity note as
-# garmin.client.MFA_STATE — single-key access, no lock needed).
+# run_sync blocks in another request thread (single-key access is GIL-atomic, so
+# no lock is needed).
 # None = no sync running. Keys, not display text: the frontend owns the wording.
 SYNC_PHASE: dict = {"phase": None}
 
@@ -440,7 +440,7 @@ def recompute_stored_metrics(
 def run_sync(days: int = FIRST_SYNC_DAYS, keep_requests: bool = True) -> dict:
     """
     Run a full sync. Returns a summary dict. Garmin/auth failures are caught and
-    recorded in the status snapshot, then re-raised as GarminPullError for the
+    recorded in the status snapshot, then re-raised as PersonalApiError for the
     router to surface as a clean HTTP error.
 
     `keep_requests` is passed to the plan regeneration (see run_recommendation).
@@ -468,12 +468,12 @@ def _run_sync(days: int, keep_requests: bool = True) -> dict:
         SYNC_PHASE["phase"] = "garmin"
         try:
             # Workouts, their FIT samples (for workouts without stored samples),
-            # HR zones and the avatar come from the Personal API; a PersonalApiError
-            # is a GarminPullError carrying the action the dashboard shows.
+            # HR zones and the avatar; a PersonalApiError carries the action the
+            # dashboard shows.
             raw = pull_activities(
                 days=days, with_hr_zones=True, known_ids=known_ids, sampled_ids=sampled
             )
-        except GarminPullError as e:
+        except PersonalApiError as e:
             _save_status(
                 {
                     # Keep the last successful sync (and the incremental window
@@ -483,7 +483,7 @@ def _run_sync(days: int, keep_requests: bool = True) -> dict:
                     "activity_count": prev.get("activity_count", 0),
                     "status": "error",
                     "error": str(e),
-                    "error_code": getattr(e, "code", None),
+                    "error_code": e.code,
                 }
             )
             raise

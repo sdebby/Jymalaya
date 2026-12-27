@@ -1,7 +1,7 @@
 """
 Coach tool-use loop: coach_reply drives the Anthropic tools API against
 app.plan_editor. No real Claude involved -- _client() is monkeypatched to a
-FakeClient with scripted responses (style follows tests/test_mfa.py).
+FakeClient with scripted responses.
 """
 
 from __future__ import annotations

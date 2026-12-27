@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import sync_service
-from app.garmin.client import GarminPullError
+from app.garmin.personal_api import PersonalApiError
 from main import app
 
 # base_url carries the /api prefix the routers are mounted under, so the paths
@@ -66,8 +66,6 @@ def fake_pipeline(monkeypatch, tmp_path):
         "pull_activities",
         lambda **kw: seen.append(sync_service.SYNC_PHASE["phase"]) or [],
     )
-    # Not optional: pull_vo2max resumes a cached Garmin session when one exists,
-    # so an unpatched fixture makes a real network call on a developer machine.
     monkeypatch.setattr(sync_service, "pull_vo2max", lambda **kw: [])
     monkeypatch.setattr(
         sync_service,
@@ -93,10 +91,10 @@ def test_run_sync_walks_the_phases_and_resets(fake_pipeline):
 
 def test_phase_resets_on_garmin_failure(fake_pipeline, monkeypatch):
     def boom(**kw):
-        raise GarminPullError("login failed")
+        raise PersonalApiError("network", "Garmin is down", "Try again.")
 
     monkeypatch.setattr(sync_service, "pull_activities", boom)
-    with pytest.raises(GarminPullError):
+    with pytest.raises(PersonalApiError):
         sync_service.run_sync()
     assert sync_service.SYNC_PHASE["phase"] is None
 

@@ -6,7 +6,6 @@ import { DEFAULT_SETTINGS, loadSettings, loadWelcomeSeen, saveSettings, saveWelc
 import type { CoachAttachment } from "./types";
 import { TopBar } from "./components/TopBar";
 import { GarminErrorModal } from "./components/GarminErrorModal";
-import { MfaModal } from "./components/MfaModal";
 import { PlanSummaryModal } from "./components/PlanSummaryModal";
 import { PlanRequestsModal } from "./components/PlanRequestsModal";
 import { EventRow } from "./components/EventRow";
@@ -25,11 +24,8 @@ import { MobileTabBar } from "./components/MobileTabBar";
 import { MobileContext, TAB_BAR_H, loadMobileTab, saveMobileTab, useIsMobile, type MobileTab } from "./mobile";
 
 export default function App({ onLoaded }: { onLoaded: () => void }) {
-  const { error, vm, workouts, events, primaryEvent, weather, status, plan, seasonPlan, syncing, mfaPending, syncPhase, syncError, garminFailure, clearGarminFailure, syncNotice, showNotice, coachSummary, clearCoachSummary, refresh, moveSession, startSync, replanning, startReplan, planRequestPrompt, answerPlanRequestPrompt } = useDashboardData();
+  const { error, vm, workouts, events, primaryEvent, weather, status, plan, seasonPlan, syncing, syncPhase, syncError, garminFailure, clearGarminFailure, syncNotice, showNotice, coachSummary, clearCoachSummary, refresh, moveSession, startSync, replanning, startReplan, planRequestPrompt, answerPlanRequestPrompt } = useDashboardData();
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
-  // Cancel on the MFA modal hides it for this challenge only; a new challenge
-  // (pending flag cleared then raised again) re-opens it.
-  const [mfaDismissed, setMfaDismissed] = useState(false);
   // Planned workout attached to the coach chat via "Ask coach".
   const [coachAttachment, setCoachAttachment] = useState<CoachAttachment | null>(null);
   // A completed workout being dragged toward the chat (Past Training, today's tile).
@@ -40,9 +36,6 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
   const [seasonCreate, setSeasonCreate] = useState<SeasonCreateOpts | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [welcomeSeen, setWelcomeSeen] = useState(loadWelcomeSeen);
-  useEffect(() => {
-    if (!mfaPending) setMfaDismissed(false);
-  }, [mfaPending]);
 
   // The first load is over, one way or the other: BackendGate's waiting screen
   // has been covering it and can go.
@@ -176,7 +169,6 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
 
   const modals: ReactNode = (
     <>
-      {mfaPending && !mfaDismissed && <MfaModal onDismiss={() => setMfaDismissed(true)} />}
       {garminFailure && (
         <GarminErrorModal
           failure={garminFailure}

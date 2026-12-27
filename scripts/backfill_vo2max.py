@@ -4,7 +4,7 @@ One-time backfill: pull about a year of Garmin VO2max history into InfluxDB.
 Every sync pulls a rolling 28-day VO2max span, so the history from before the
 first sync that ran with VO2max support is simply absent. Garmin keeps its own
 daily max-metrics series indefinitely, so the repair needs no reconstruction --
-just a longer pull. This fetches --days days in 28-day chunks and writes them
+just a longer pull. This fetches --days days in 90-day chunks and writes them
 through the same InfluxRepo.write_vo2max the sync uses.
 
 InfluxDB keys a vo2max point on measurement + discipline + timestamp, so each
@@ -16,11 +16,10 @@ derived metric -- it feeds no TSS, no CTL/ATL/TSB and no plan payload. That is
 what makes this backfill trivially safe compared with the swim one.
 
 Also the intended way to inspect Garmin's max-metrics payload: --debug turns on
-the jymalaya.garmin DEBUG dumps, and a dry run makes the request without writing
+the jymalaya.garmin.personal DEBUG dumps, and a dry run makes the request without writing
 anything.
 
-Requires a working Garmin session (cached tokens or .env credentials) and a
-running InfluxDB.
+Requires GARMIN_PERSONAL_API_KEY in .env and a running InfluxDB.
 
 Usage:
     python scripts/backfill_vo2max.py                      # dry run, 365 days
@@ -43,7 +42,7 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv(ROOT / ".env")
 
-from app.garmin.client import _connect, fetch_vo2max  # noqa: E402
+from app.garmin.personal_api import pull_vo2max  # noqa: E402
 from app.influx.client import InfluxRepo  # noqa: E402
 
 BACKFILL_DAYS = 365
@@ -89,16 +88,15 @@ def main() -> int:
 
     # The script's own handler: main.py owns the jymalaya logger under uvicorn,
     # so without this --debug would print nothing. The DEBUG level is raised on
-    # the jymalaya logger ALONE, never on the root -- garth and oauthlib log
-    # their OAuth signing material (including the MFA token) at DEBUG, and none
-    # of that belongs on a terminal.
+    # the jymalaya logger alone, never on the root, so no HTTP library's own
+    # request logging lands on a terminal.
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if args.debug:
         logging.getLogger("jymalaya").setLevel(logging.DEBUG)
 
     repo = InfluxRepo()
     try:
-        rows = fetch_vo2max(_connect(), days=args.days)
+        rows = pull_vo2max(days=args.days)
         if not rows:
             print(f"Garmin returned no VO2max data for the last {args.days} days.")
             return 0

@@ -13,9 +13,9 @@ visualization surface.
 > 2026-07-09 it was renamed "BrickPlanner", and on 2026-08-08 to
 > **Jymalaya AI Coach** (repo folder `Jymalaya`). Both renames were branding
 > only: the data-bearing `tricoach` identifiers — the InfluxDB bucket/org, the
-> `~/.tricoach` Garmin token cache, the `tricoach.*` localStorage keys, and the
+> `tricoach.*` localStorage keys, and the
 > `tricoach-brick-` UUID namespace in the parser — were deliberately kept, since
-> changing them orphans stored history, forces a fresh MFA login, or resets the
+> changing them orphans stored history or resets the
 > athlete's browser state. Docker container names carry the current brand and
 > are safe to change. **The PRD is the authoritative
 > spec**; this file captures the decisions, the reconciliations, and agent guidance.
@@ -24,7 +24,7 @@ visualization surface.
 ## Status
 
 Phase 1 (M1–M8) complete, plus the Option A frontend. Working end-to-end:
-incremental Garmin sync (token cache, MFA via dashboard modal or file handoff;
+incremental Garmin sync (Personal API key only;
 pull window = days since last successful sync + 3-day overlap, HR-zone fetches
 only for activities not already stored) → parse/brick-split → TSS +
 CTL/ATL/TSB recomputed from the full stored history → InfluxDB;
@@ -52,7 +52,7 @@ flight (aborts the fetch only — the backend turn keeps running, so a plan edit
 it had already made stands); live sync-phase reporting on `GET /sync/status`. The React dashboard
 covers all panels: a top-bar logo showing the athlete's Garmin profile image
 (cached during sync, served at `GET /athlete/avatar`, gradient-square fallback),
-MFA modal, sync-progress button, a "Re-sync plan" button
+sync-progress button, a "Re-sync plan" button
 (`POST /recommend/trigger` — fresh plan without a Garmin sync), TSS-by-week
 chart, predicted week with attach-to-chat, the "plan updated" refresh flow, a
 post-sync coach-summary popup, and modal keyboard UX (Esc cancels, Ctrl+Enter
@@ -132,8 +132,8 @@ completed workout does, since 2026-12-18 (below).
 Also built (2026-11-06): **Garmin's official Personal API** for workouts, HRV,
 resting HR and the avatar, with each workout's FIT file decoded into 5 s samples
 and laps in InfluxDB (the file is then deleted), and **run TSS from Normalized
-Graded Pace** computed from those samples. The `garminconnect` library is left
-for VO2max only, which the Personal API does not serve. The Analyze button now
+Graded Pace** computed from those samples. VO2max followed on
+2026-12-27 and the `garminconnect` library is gone. The Analyze button now
 reads only the database. See the decisions bullet below.
 
 Also built (2026-11-06): **workout stream graphs** -- the completed-workout
@@ -293,8 +293,8 @@ notes above hold only within a page and on the phone.
   was removed on 2026-07-26 — everything the athlete sees now comes from the
   dashboard reading the backend's REST API.
 - **Garmin access**: Garmin's official **Personal API** for workouts (since
-  2026-11-06, see the Personal API bullet below); the unofficial `garminconnect`
-  login for VO2max only. Manual
+  2026-11-06, see the Personal API bullet below) and everything else, VO2max
+  included (2026-12-27); there is no Garmin login, password or MFA. Manual
   sync only (`POST /sync`), 60-day window pulled **incrementally**: the first sync
   into an empty store (new install, or after a data reset, judged by the stored
   workouts since a reset keeps `last_sync`) pulls the full 60 days
@@ -322,11 +322,9 @@ notes above hold only within a page and on the phone.
   Garmin's daily running (`generic`)
   and cycling (`cycling`) VO2max come from
   `/metrics-service/metrics/maxmet/daily/{start}/{end}` — a **range** endpoint
-  reached through `client.connectapi` directly, the only place in the repo that
-  bypasses a named `garminconnect` method (the library's `get_max_metrics`
-  hardcodes start == end, i.e. one request per day). Requests are chunked at 28
-  days since Garmin's span cap is undocumented, and the response is parsed
-  defensively (`parse_max_metrics`) because nothing types it. The whole path is
+  on the Personal API (`pull_vo2max`, since 2026-12-27; the library used the same
+  path, and a year of readings came back identical), in `CHUNK_DAYS` (90) spans,
+  parsed defensively (`parse_max_metrics`). The whole path is
   **best-effort and never raises**: Garmin sends `cycling: null` on days with no
   qualifying ride, cycling VO2max needs a power meter at all, and a metrics
   failure must never fail a sync that pulled activities fine. The pull uses the
@@ -352,9 +350,7 @@ notes above hold only within a page and on the phone.
   button on a completed workout's modal pulls that one activity's detailed
   Garmin data and has Claude review it. Things easy to re-break:
   (1) **On demand only** — never on the sync path, so `tests/test_sync_phase.py`'s
-  pinned phase list stays `["garmin", "parsing", "metrics"]`. `open_session` in
-  `app/garmin/detail.py` copies `pull_vo2max`'s token guard for the same reason:
-  without it a request thread can park inside `_prompt_mfa` for 300 s.
+  pinned phase list stays `["garmin", "parsing", "metrics"]`.
   (2) **Brick legs carry a synthetic `activity_id`** (`{parent}_{bike|run}`, from
   `split_bricks`) that Garmin does not know — `resolve_garmin_id` walks
   `metadataDTO.childIds` to the real child first. Every detail request must go
@@ -1864,8 +1860,7 @@ notes above hold only within a page and on the phone.
   Runs synced before 2026-11-06 keep average pace until
   `scripts/backfill_fit.py --days N --apply` reaches them; the first run was 30
   days. Older runs stay on average pace, so CTL mixes both for about six weeks.
-  (5) **Failure prompt**: a `PersonalApiError` (a `GarminPullError`, so status
-  handling is unchanged) carries `code` (no_key / key_rejected / garmin_error /
+  (5) **Failure prompt**: a `PersonalApiError` carries `code` (no_key / key_rejected / garmin_error /
   network) and `action`; `POST /sync` answers 502 with `{code, message,
   action}` and `GarminErrorModal` shows them. A key problem offers a key field:
   `PUT /api/garmin/api-key` checks the key with Garmin first and only then
@@ -1877,10 +1872,9 @@ notes above hold only within a page and on the phone.
   `app/metrics/analysis.py` and the prompt are unchanged), plus laps and the
   planned workout. A workout with no samples is refused with 409 naming the
   backfill command, never fetched. `app/garmin/detail.py` is gone.
-  (7) **VO2max stays on the library**, with its token guard: the library login,
-  its token cache and the MFA modal now exist for VO2max alone. Without a
-  session the panel just stops updating; `python -m app.garmin.client` logs in
-  again on a terminal.
+  (7) **Nothing uses `garminconnect` (2026-12-27)**: `app/garmin/client.py`, the
+  MFA modal and `POST /sync/mfa` were removed once the Personal API was found to
+  serve VO2max. Do not bring the login back.
   `tests/conftest.py` makes every Personal API request fail as offline, so no
   test can use the real key in `.env`; `tests/test_personal_api.py` restores
   the real functions over a fake httpx.
@@ -1893,7 +1887,7 @@ notes above hold only within a page and on the phone.
   edit fetches at once and a restart just fetches again; an `unavailable` result
   is never cached. An open dashboard tab refetches a minute after local midnight
   (`useDashboardData.ts`). `tests/conftest.py` empties the cache for every test.
-- **Credentials**: Garmin email/password, InfluxDB token, the Anthropic API key and
+- **Credentials**: the Garmin Personal API key, InfluxDB token, the Anthropic API key and
   the intervals.icu API key (`INTERVALS_API_KEY`, Send to device only) live only in a local `.env` (gitignored), loaded via `python-dotenv`. Never log them;
   never transmit them anywhere except their official endpoints.
 - **API prefix (invariant — the dashboard breaks silently without it)**: every
@@ -1914,10 +1908,8 @@ notes above hold only within a page and on the phone.
   `docker-compose.deploy.yml` is a **separate compose project**
   (`name: jymalaya-c1`, app container `Jymalaya-C1` + its own
   `influxdb`) so it never collides with the Phase 1 `docker-compose.yml` /
-  `jymalaya-influxdb` dev stack or its volumes. Three writable locations need
-  volumes: `/app/data`, `/app/config` (for `athlete.local.yaml`), and
-  `/home/app/.tricoach` — the last one is `Path.home()`-based, and without it
-  every restart forces a fresh Garmin login and MFA. Compose overrides
+  `jymalaya-influxdb` dev stack or its volumes. Two writable locations need
+  volumes: `/app/data` and `/app/config` (for `athlete.local.yaml`). Compose overrides
   `INFLUXDB_URL` to `http://influxdb:8086` and sets `TZ`, since plan freshness
   is decided per the athlete's calendar day. `requirements.txt` is pinned for
   reproducible builds; `pytest` lives in `requirements-dev.txt`.
@@ -1959,7 +1951,7 @@ notes above hold only within a page and on the phone.
   `/app/config/athlete.local.yaml -> /data/config/athlete.local.yaml` (a
   dangling link until the first Settings save — `_load_yaml`'s `exists()` is
   False, so it falls back to `athlete.yaml`, and `open(..., "w")` creates the
-  target), `~/.tricoach -> /data/garmin`. The target directories must exist
+  target). The target directories must exist
   before the app starts: the image creates them (a new named volume is seeded
   from it, ownership included) and the entrypoint does again (bind mounts are
   not seeded).
@@ -2025,9 +2017,8 @@ app/
                          # active_event/last_race skip calendar-only (participating=false) events
   instructions.py        # athlete's standing coach instructions (data/coach_instructions.txt)
   schedule_store.py      # the athlete's training week (data/schedule.json)
-  garmin/   personal_api.py # Personal API: workouts, FIT samples, HRV, resting HR, avatar
+  garmin/   personal_api.py # Personal API: workouts, FIT samples, HRV, resting HR, sleep, VO2max, avatar
             fit.py       # FIT file -> 5 s samples, laps, HR-zone repair (no GPS)
-            client.py    # library login (token cache, MFA_STATE + file handoff): VO2max only
             parser.py    # activity parser + brick splitter
   influx/   client.py, queries.py
   metrics/  calculator.py
@@ -2075,8 +2066,7 @@ frontend/                # React + Vite implementation of the Option A dashboard
 7. **M7** — API polish + CORS for the frontend.
 8. **M8** — Integration testing + error handling.
 
-Also built beyond the PRD milestones: the Option A frontend; dashboard MFA code
-entry (`POST /api/sync/mfa` + modal); live sync-phase in the Sync button; coach chat
+Also built beyond the PRD milestones: the Option A frontend; live sync-phase in the Sync button; coach chat
 plan-editing tools with attach-a-workout; athlete profile settings UI; full
 data reset (`DELETE /api/data`); the phone layout; the running/cycling VO2max panel (56 daily
 points); post-workout analysis; the 60-day Training Days grid; the Phase 2
@@ -2160,10 +2150,7 @@ limits. Plan output is structured JSON only (PRD §7.7 output format).
 ## Known caveats to preserve in user-facing docs/output
 
 - The Garmin Personal API key expires (30 days to a year, Garmin emails about a
-  week ahead); the dashboard then asks for a new one. Workouts sync with it alone.
-- VO2max still uses Garmin's unofficial login, which can break or hit
-  MFA/bot-detection without warning. MFA codes are entered in the dashboard modal
-  (or `~/.tricoach/mfa_code` / `GARMIN_MFA_INTERACTIVE=1` outside it).
+  week ahead); the dashboard then asks for a new one. It is the only Garmin credential.
 - The Anthropic API key is the user's own, set in `.env`.
 - InfluxDB must be running (locally or via Docker Compose) for the app to work;
   only Garmin sync and Claude calls require internet.

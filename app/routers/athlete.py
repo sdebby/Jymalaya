@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from app.config import get_athlete_profile
-from app.garmin.client import avatar_file
+from app.garmin.personal_api import avatar_file
 from app.models import AthleteProfile
 from app.settings_editor import save_profile
 

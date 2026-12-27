@@ -25,8 +25,6 @@ export interface DashboardState {
   // The persistent week-by-week season plan; null when the athlete has none.
   seasonPlan: SeasonPlan | null;
   syncing: boolean;
-  // True while the backend is waiting for the Garmin MFA email code.
-  mfaPending: boolean;
   // Pipeline step of the running sync (drives the Sync button's live label).
   syncPhase: string | null;
   syncError: string | null;
@@ -88,7 +86,6 @@ export function useDashboardData(): DashboardState {
   const [seasonPlan, setSeasonPlan] = useState<SeasonPlan | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [replanning, setReplanning] = useState(false);
-  const [mfaPending, setMfaPending] = useState(false);
   const [syncPhase, setSyncPhase] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [garminFailure, setGarminFailure] = useState<GarminFailure | null>(null);
@@ -133,9 +130,6 @@ export function useDashboardData(): DashboardState {
         setWorkouts(workouts);
         setEvents(eventList);
         setStatus(st);
-        // A page reload can land while the backend is still waiting for an MFA
-        // code from an earlier sync — resurface the prompt.
-        if (st?.mfa_pending) setMfaPending(true);
         setPlan(rec);
         setSeasonPlan(season);
         const primary = primaryOf(eventList);
@@ -186,23 +180,6 @@ export function useDashboardData(): DashboardState {
     };
   }, [weatherEventId]);
 
-  // Page-reload case: MFA was flagged by the initial status fetch but no sync
-  // request is running in this tab — keep polling so the prompt clears (or the
-  // code submitted here is acknowledged) once the backend finishes.
-  useEffect(() => {
-    if (!mfaPending || syncing) return;
-    const poll = window.setInterval(() => {
-      api
-        .syncStatus()
-        .then((st) => {
-          setStatus(st);
-          if (!st.mfa_pending) setMfaPending(false);
-        })
-        .catch(() => {});
-    }, 2000);
-    return () => window.clearInterval(poll);
-  }, [mfaPending, syncing]);
-
   // The notice is transient feedback, not state to keep around.
   useEffect(() => {
     if (!syncNotice) return;
@@ -217,14 +194,13 @@ export function useDashboardData(): DashboardState {
     setSyncError(null);
     setGarminFailure(null);
     setSyncNotice(null);
-    // The sync request blocks server-side (possibly minutes, waiting on Garmin
-    // MFA), so poll the status endpoint to learn when a code is being asked for.
+    // The sync request blocks server-side until it is done, so poll the status
+    // endpoint for the step it is in.
     const poll = window.setInterval(() => {
       api
         .syncStatus()
         .then((st) => {
           setStatus(st);
-          setMfaPending(!!st.mfa_pending);
           setSyncPhase(st.sync_phase ?? null);
         })
         .catch(() => {});
@@ -248,7 +224,6 @@ export function useDashboardData(): DashboardState {
       else setSyncError(`Sync failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       window.clearInterval(poll);
-      setMfaPending(false);
       setSyncPhase(null);
       setSyncing(false);
     }
@@ -332,5 +307,5 @@ export function useDashboardData(): DashboardState {
 
   const clearGarminFailure = useCallback(() => setGarminFailure(null), []);
 
-  return { loading, error, vm, workouts, events, primaryEvent, weather, status, plan, seasonPlan, syncing, mfaPending, syncPhase, syncError, garminFailure, clearGarminFailure, syncNotice, showNotice, coachSummary, clearCoachSummary, refresh, moveSession, startSync, replanning, startReplan, planRequestPrompt, answerPlanRequestPrompt };
+  return { loading, error, vm, workouts, events, primaryEvent, weather, status, plan, seasonPlan, syncing, syncPhase, syncError, garminFailure, clearGarminFailure, syncNotice, showNotice, coachSummary, clearCoachSummary, refresh, moveSession, startSync, replanning, startReplan, planRequestPrompt, answerPlanRequestPrompt };
 }

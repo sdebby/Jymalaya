@@ -33,9 +33,6 @@ services:
       # athlete.local.yaml, written from the Settings modal. Named volumes are
       # seeded from the image, so the versioned athlete.yaml is still there.
       - app-config:/app/config
-      # Garmin token cache + MFA handoff file. Without this every restart
-      # forces a fresh Garmin login and a new MFA code.
-      - app-tokens:/home/app/.tricoach
     depends_on:
       influxdb:
         condition: service_healthy
@@ -73,6 +70,5 @@ services:
 volumes:
   app-data:
   app-config:
-  app-tokens:
   influx-data:
   influx-config:

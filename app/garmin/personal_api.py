@@ -1,7 +1,8 @@
 """
 Garmin's official Personal API: workouts, their FIT files, HRV, resting HR,
-nightly sleep, fitness age and the avatar. VO2max has no endpoint here and stays on the unofficial library
-(app/garmin/client.py), which is now its only use.
+nightly sleep, fitness age, VO2max and the avatar. The only Garmin client in the
+app: the unofficial garminconnect login was removed on 2026-12-27, once VO2max
+was found here with the same values.
 
 Auth is an API key the athlete creates on Garmin Connect's "Personal API Key"
 page, kept in .env as GARMIN_PERSONAL_API_KEY. A POST exchanges it for a 24-hour
@@ -43,15 +44,6 @@ import httpx
 
 from app.config import ROOT
 from app.garmin import fit
-from app.garmin.client import (
-    AVATAR_DIR,
-    AVATAR_MAX_AGE_DAYS,
-    AVATAR_STEM,
-    GarminPullError,
-    avatar_file,
-    parse_hrv,
-    zones_plausible,
-)
 from app.garmin.parser import _discipline, _is_multisport, leg_activity_id
 from app.metrics.ngp import ngp_sec_per_km
 
@@ -69,8 +61,17 @@ FIT_TMP = ROOT / "data" / "fit_tmp"
 _ZONE_FIELDS = tuple(f"hrTimeInZone_{i}" for i in range(1, 6))
 # Garmin's HR-zone sport names for each discipline; DEFAULT covers the rest.
 _ZONE_SPORT = {"run": "RUNNING", "bike": "CYCLING", "swim": "SWIMMING"}
-# Physiological bounds for resting HR (same as the library path).
+# Physiological bounds for resting HR.
 _RHR_BOUNDS = (25.0, 120.0)
+# HRV bounds (ms). Garmin sends 0 or null for a night it has no reading for, and
+# a zero charted as a point would crush the real series.
+_HRV_BOUNDS = (5.0, 250.0)
+# VO2max blocks mapped to the repo's sport vocabulary. "generic" is the running
+# VO2max (the number the watch calls "VO2 Max"); "cycling" exists only for an
+# athlete riding with a power meter, so its absence is normal.
+_VO2MAX_BLOCKS = (("generic", "run"), ("cycling", "bike"))
+# The precise value when Garmin sends it, the rounded one otherwise.
+_VO2MAX_KEYS = ("vo2MaxPreciseValue", "vo2MaxValue")
 # A night's sleep outside these bounds (seconds) is a watch artefact, not sleep.
 _SLEEP_BOUNDS = (3600, 16 * 3600)
 # Years; anything outside is not a fitness age.
@@ -87,11 +88,9 @@ ACTION_KEY = (
 ACTION_RETRY = "Garmin did not answer. Try again in a few minutes."
 
 
-class PersonalApiError(GarminPullError):
+class PersonalApiError(RuntimeError):
     """
     A Personal API failure with a code the dashboard maps to an action.
-    Subclasses GarminPullError so the sync's status handling and the router's
-    502 keep working unchanged.
 
     codes: no_key, key_rejected, garmin_error, network
     """
@@ -336,6 +335,28 @@ def purge_fit_tmp(dest_dir: Path = FIT_TMP) -> int:
     return removed
 
 
+def zones_plausible(zones: dict | None, duration_sec) -> bool:
+    """
+    Whether a time-in-zones payload can be trusted against the activity's
+    duration. Garmin's endpoint returns near-empty numbers for multisport
+    children (a 139-minute brick bike leg came back with 30 minutes of zones
+    and 0 s in Z3-Z5 despite a max HR above the Z4 floor). An honest total can
+    legitimately sit below the duration -- time under the Z1 floor is unzoned
+    (coasting; most of a pool swim) -- so only a total under 60% of the
+    duration is treated as broken; the observed failures are all under 30%,
+    honest legs above 85%.
+    """
+    if not zones:
+        return False
+    try:
+        dur = float(duration_sec or 0)
+    except (TypeError, ValueError):
+        return True
+    if dur <= 0:
+        return True  # nothing to compare against -- keep what Garmin said
+    return sum(zones.values()) >= 0.6 * dur
+
+
 def _zone_floors(cache: dict) -> dict[str, list[float]]:
     """Garmin's HR-zone floors per sport, fetched once per pull."""
     if "floors" in cache:
@@ -408,6 +429,20 @@ def enrich_with_fit(activity: dict, discipline: str, cache: dict) -> bool:
         if repaired:
             activity["_hr_zones"] = repaired
     return True
+
+
+# Cached copy of the athlete's Garmin Connect profile image, shown as the
+# dashboard logo (served by GET /athlete/avatar). Lives under data/ (gitignored);
+# the extension follows the image's real content type.
+AVATAR_DIR = ROOT / "data"
+AVATAR_STEM = "athlete_avatar"
+AVATAR_MAX_AGE_DAYS = 7
+
+
+def avatar_file() -> Path | None:
+    """The cached avatar image, or None when no sync has fetched one yet."""
+    matches = sorted(AVATAR_DIR.glob(f"{AVATAR_STEM}.*"))
+    return matches[0] if matches else None
 
 
 def refresh_avatar_from(activities: list[dict]) -> None:
@@ -486,7 +521,7 @@ def pull_activities(
     is accepted for the old signature and unused: an activity is "done" here
     only once its samples are stored.
 
-    Raises PersonalApiError (a GarminPullError) when the list itself cannot be
+    Raises PersonalApiError when the list itself cannot be
     read; a single FIT failure is logged and skipped.
     """
     del known_ids  # the samples, not the workout point, decide what is fetched
@@ -549,6 +584,53 @@ def parse_daily_rhr(payload) -> list[dict]:
         if _RHR_BOUNDS[0] <= v <= _RHR_BOUNDS[1]:
             out[day] = {"date": day, "resting_hr": round(v, 1)}
     return sorted(out.values(), key=lambda r: r["date"])
+
+
+def _bounded(raw, bounds: tuple[float, float]) -> float | None:
+    """A reading as a float inside `bounds`, or None (missing, zero, garbage)."""
+    if raw in (None, ""):
+        return None
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    lo, hi = bounds
+    return value if lo <= value <= hi else None
+
+
+def _day_of(raw) -> str | None:
+    try:
+        return date.fromisoformat(str(raw)[:10]).isoformat()
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_hrv(payload) -> list[dict]:
+    """
+    Normalize the nightly HRV payload to
+    [{"date": "YYYY-MM-DD", "hrv": float}, ...], oldest first.
+
+    The range endpoint returns {"hrvSummaries": [...]}; the single-day one
+    returns {"hrvSummary": {...}}. Both are read. The value is lastNightAvg,
+    the overnight average in ms -- not weeklyAvg (a smoothed 7-day figure) or
+    lastNight5MinHigh (a peak).
+    """
+    payloads = payload if isinstance(payload, list) else [payload]
+    seen: dict[str, dict] = {}
+    for p in payloads:
+        if not isinstance(p, dict):
+            continue
+        summaries = p.get("hrvSummaries")
+        if not isinstance(summaries, list):
+            summaries = [p.get("hrvSummary")] if "hrvSummary" in p else [p]
+        for s in summaries:
+            if not isinstance(s, dict):
+                continue
+            day = _day_of(s.get("calendarDate"))
+            value = _bounded(s.get("lastNightAvg"), _HRV_BOUNDS)
+            if day and value is not None:
+                seen[day] = {"date": day, "hrv": round(value, 1)}
+    return sorted(seen.values(), key=lambda r: r["date"])
 
 
 def pull_recovery(start: date, end: date | None = None) -> list[dict]:
@@ -699,3 +781,84 @@ def pull_fitness_age(days: list[date]) -> list[dict]:
     out = sorted({r["date"]: r for r in rows}.values(), key=lambda r: r["date"])
     log.info("Fitness age: %d readings from %d days", len(out), len(days))
     return out
+
+
+# -- VO2max -----------------------------------------------------------------
+def _vo2max_of(block) -> float | None:
+    """One max-metrics sub-block's VO2max as a float, or None when it has none."""
+    if not isinstance(block, dict):
+        return None
+    for key in _VO2MAX_KEYS:
+        raw = block.get(key)
+        if raw in (None, ""):
+            continue
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            continue
+        # Garmin sends 0.0 for "no estimate yet". A zero is not a low VO2max --
+        # charted as a real point it would flatten the whole y-axis.
+        if 0 < value < 120:
+            return value
+    return None
+
+
+def parse_max_metrics(payload) -> list[dict]:
+    """
+    Normalize Garmin's max-metrics payload to
+    [{"date": "YYYY-MM-DD", "discipline": "run"|"bike", "vo2max": float}, ...],
+    oldest first.
+
+    Deliberately defensive: the response is expected to be partly empty
+    (cycling VO2max needs a power meter, and a day without a qualifying ride
+    carries `cycling: null`). So
+    the top level may be a list or a single dict, entries may be None, either
+    sub-block may be missing, the calendar date may sit on the block or on the
+    entry, and values may arrive as strings. Anything unreadable is skipped
+    rather than raised on. Later entries win for the same (date, discipline), so
+    a repeated day cannot duplicate.
+    """
+    entries = payload if isinstance(payload, list) else [payload]
+    seen: dict[tuple[str, str], dict] = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        for block_key, discipline in _VO2MAX_BLOCKS:
+            block = entry.get(block_key)
+            value = _vo2max_of(block)
+            if value is None:
+                continue
+            raw_date = block.get("calendarDate") or entry.get("calendarDate")
+            try:
+                day = date.fromisoformat(str(raw_date)).isoformat()
+            except (TypeError, ValueError):
+                continue
+            seen[(day, discipline)] = {
+                "date": day,
+                "discipline": discipline,
+                "vo2max": round(value, 1),
+            }
+    return sorted(seen.values(), key=lambda r: (r["date"], r["discipline"]))
+
+
+def pull_vo2max(days: int = 28) -> list[dict]:
+    """
+    Daily running + cycling VO2max over the last `days` days, as
+    [{"date", "discipline", "vo2max"}] oldest first. Best-effort like
+    pull_recovery: a span that fails is skipped, no key returns [].
+    """
+    if not has_key():
+        return []
+    end = date.today()
+    rows: list[dict] = []
+    for a, b in _spans(end - timedelta(days=max(1, days) - 1), end):
+        try:
+            raw = _json(f"/metrics-service/metrics/maxmet/daily/{a.isoformat()}/{b.isoformat()}")
+        except PersonalApiError:
+            log.warning("Could not fetch VO2max for %s..%s", a, b, exc_info=True)
+            continue
+        if log.isEnabledFor(logging.DEBUG):
+            log.debug("VO2max %s..%s\n%s", a, b, json.dumps(raw, indent=2))
+        rows.extend(parse_max_metrics(raw))
+    log.info("VO2max: %d readings over %d days", len(rows), days)
+    return rows

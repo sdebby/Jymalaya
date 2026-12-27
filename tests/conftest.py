@@ -54,9 +54,8 @@ def _default_activity_class(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_recovery_pull(monkeypatch):
     """
-    The sync's HRV / resting-HR pull resumes a cached Garmin session when one
-    exists, so any test that runs the pipeline without patching it would make
-    a real network call on a developer machine. tests/test_recovery.py
+    No HRV / resting HR, sleep or fitness age in a pipeline test that does not
+    ask for them. tests/test_recovery.py
     re-patches it where the pull itself is under test.
     """
     monkeypatch.setattr(sync_service, "pull_recovery", lambda *a, **kw: [])
@@ -67,7 +66,7 @@ def _no_recovery_pull(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_personal_api(monkeypatch):
     """
-    The sync's workouts, FIT files and recovery come from Garmin's Personal API,
+    The sync's workouts, FIT files, recovery and VO2max come from Garmin's Personal API,
     and a developer machine has a real key in .env. No test may reach it: every
     request path answers as if the network were down. tests/test_personal_api.py
     restores the real functions over a fake httpx.

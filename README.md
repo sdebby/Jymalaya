@@ -148,7 +148,6 @@ tests/               pytest suite, no network or credentials needed
 - A **Garmin Personal API key**, from the "Personal API Key" page in Garmin
   Connect.
 - An **Anthropic API key**.
-- Optional: your Garmin email and password, used for VO2max only.
 - Optional: an intervals.icu API key, used for Send to device only.
 
 ## Installation
@@ -189,7 +188,7 @@ docker compose -f docker-compose.deploy.yml up -d --build
 
 Open `http://localhost:8080`. The `Jymalaya-C1` container serves the dashboard
 at `/` and the API under `/api`. InfluxDB runs in a container of its own. The
-data, settings and Garmin login live in named volumes, never in the image.
+data and settings live in named volumes, never in the image.
 
 - Logs: `docker compose -f docker-compose.deploy.yml logs -f app`.
 - Start over (deletes all history): `docker compose -f docker-compose.deploy.yml down -v`.
@@ -199,8 +198,7 @@ data, settings and Garmin login live in named volumes, never in the image.
    (FTP, LTHR, run threshold pace, CSS), weight, birthday and activity class, and set your training week.
 2. Add your events.
 3. Press **Sync Garmin**. The first sync pulls the last 60 days and then writes
-   the first plan. If the VO2max login asks for an MFA code, type it into the
-   dialog that opens.
+   the first plan.
 
 ## Configuration
 
@@ -209,10 +207,9 @@ image. `.env.example` documents each key:
 
 | Key | Used for |
 | --- | --- |
-| `GARMIN_PERSONAL_API_KEY` | workouts, HRV, resting HR, sleep, fitness age (required) |
+| `GARMIN_PERSONAL_API_KEY` | workouts, HRV, resting HR, sleep, fitness age, VO2max (required) |
 | `ANTHROPIC_API_KEY` | plan, coach chat, workout analysis (required) |
 | `ANTHROPIC_MODEL`, `ANTHROPIC_ANALYSIS_MODEL`, `ANTHROPIC_COACH_MODEL` | Claude models for the plan, the workout analysis and the chat |
-| `GARMIN_EMAIL`, `GARMIN_PASSWORD` | VO2max (optional) |
 | `INTERVALS_API_KEY` | Send to device (optional) |
 | `INFLUXDB_*` | database connection and first-start credentials |
 | `TZ`, `APP_PORT`, `LOG_LEVEL` | container settings |
@@ -243,8 +240,6 @@ The suite uses fakes only. It needs no network, Garmin account or API key.
 
 - The Garmin Personal API key expires, somewhere between 30 days and a year
   after you create it. When it does, the dashboard asks you for a new one.
-- VO2max still comes through Garmin's unofficial login, which can break or hit
-  MFA without warning. Workouts do not depend on it.
 - The Claude calls use your own Anthropic API key and are billed to it.
 - InfluxDB must be running. Only syncing and the Claude features need
   internet access.

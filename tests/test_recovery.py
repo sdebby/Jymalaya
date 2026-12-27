@@ -23,8 +23,7 @@ import app.routers.health as health_router
 import app.schedule_store as store
 from app import sync_service
 from app.garmin import personal_api
-from app.garmin.client import parse_hrv
-from app.garmin.personal_api import parse_daily_rhr, pull_recovery
+from app.garmin.personal_api import parse_daily_rhr, parse_hrv, pull_recovery
 from main import app
 
 client = TestClient(app, base_url="http://testserver/api")

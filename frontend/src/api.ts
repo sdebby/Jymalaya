@@ -166,9 +166,6 @@ export const api = {
 
   syncStatus: () => getJSON<SyncStatus>(`/sync/status`),
 
-  // Hand the emailed Garmin MFA code to the sync currently waiting on it.
-  submitMfa: (code: string) => sendJSON<{ submitted: boolean }>("POST", `/sync/mfa`, { code }),
-
   // Latest generated plan; null until the recommendation engine has run (404).
   recommendation: async (signal?: AbortSignal): Promise<Plan | null> => {
     try {
@@ -293,7 +290,7 @@ export const api = {
   sync: async (keepRequests?: boolean): Promise<SyncStatus> => {
     const res = await fetch(BASE + `/sync${keepQuery(keepRequests)}`, { method: "POST" });
     if (!res.ok) {
-      // Surface the backend's user-facing reason (auth/MFA-timeout/rate-limit).
+      // Surface the backend's user-facing reason.
       let detail: unknown = `sync -> HTTP ${res.status}`;
       try {
         detail = (await res.json())?.detail ?? detail;

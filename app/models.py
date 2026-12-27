@@ -125,12 +125,6 @@ class AthleteProfile(BaseModel):
         return age_on(self.birthday)
 
 
-class MfaCode(BaseModel):
-    """Garmin MFA code submitted from the dashboard during a pending sync."""
-
-    code: str
-
-
 class GarminApiKey(BaseModel):
     """A new Garmin Personal API key, pasted into the dashboard's error modal."""
 

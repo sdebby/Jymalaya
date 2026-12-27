@@ -26,8 +26,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends tzdata curl \
  && rm -rf /var/lib/apt/lists/*
 
-# Non-root, with a real home: the Garmin token cache and the MFA handoff file
-# live at ~/.tricoach (app/garmin/client.py), which compose mounts as a volume.
+# Non-root.
 RUN useradd --create-home --home-dir /home/app --uid 1000 app
 
 ENV PYTHONUNBUFFERED=1 \
@@ -46,12 +45,12 @@ COPY prompts/ ./prompts/
 COPY scripts/ ./scripts/
 COPY --from=ui /ui/dist ./frontend_dist/
 
-# Writable state, all three mounted as named volumes in compose: data/, config/
-# (athlete.local.yaml) and ~/.tricoach (Garmin tokens). Every one of them must
+# Writable state, both mounted as named volumes in compose: data/ and config/
+# (athlete.local.yaml). Each of them must
 # exist here first -- Docker copies the image directory's ownership onto a new
 # named volume, and a volume with no directory to copy from lands root-owned
 # and unwritable.
-RUN mkdir -p /app/data /home/app/.tricoach \
+RUN mkdir -p /app/data \
  && chown -R app:app /app/data /app/config /home/app
 
 USER app

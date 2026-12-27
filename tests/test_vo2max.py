@@ -22,8 +22,8 @@ from fastapi.testclient import TestClient
 import app.influx.client as influx_client
 import app.routers.health as health_router
 from app import sync_service
-from app.garmin import client as garmin_client
-from app.garmin.client import fetch_vo2max, parse_max_metrics
+from app.garmin import personal_api
+from app.garmin.personal_api import parse_max_metrics, pull_vo2max
 from main import app
 
 # base_url carries the /api prefix the routers are mounted under.
@@ -124,56 +124,59 @@ def test_a_repeated_day_cannot_duplicate():
     ]
 
 
-# --- fetch_vo2max ----------------------------------------------------------
-class FakeClient:
-    def __init__(self, payload=None, boom=False):
-        self.paths: list[str] = []
-        self.payload = payload if payload is not None else []
-        self.boom = boom
+# --- pull_vo2max ------------------------------------------------------------
+@pytest.fixture
+def garmin(monkeypatch):
+    """A fake Personal API: records the paths asked for, answers `payload`."""
+    state = {"paths": [], "payload": [], "fail_on": None}
 
-    def connectapi(self, path):
-        self.paths.append(path)
-        if self.boom:
-            raise RuntimeError("garmin 500")
-        return self.payload
+    def fake_json(path, params=None):
+        state["paths"].append(path)
+        if state["fail_on"] is not None and len(state["paths"]) in state["fail_on"]:
+            raise personal_api.PersonalApiError("garmin_error", "HTTP 500", "Try again.")
+        return state["payload"]
+
+    monkeypatch.setenv(personal_api.KEY_ENV, "test-key")
+    monkeypatch.setattr(personal_api, "_json", fake_json)
+    return state
 
 
 def _spans(paths: list[str]) -> list[tuple[str, str]]:
     return [tuple(p.rsplit("/", 2)[-2:]) for p in paths]
 
 
-def test_a_short_span_is_a_single_request():
-    c = FakeClient()
-    fetch_vo2max(c, days=7)
-    assert len(c.paths) == 1
-    start, end = _spans(c.paths)[0]
-    assert start == (date.today() - timedelta(days=6)).isoformat()
-    assert end == date.today().isoformat()
+def test_a_short_span_is_a_single_request(garmin):
+    garmin["payload"] = REALISTIC
+    rows = pull_vo2max(days=7)
+    start, today = (date.today() - timedelta(days=6)).isoformat(), date.today().isoformat()
+    assert garmin["paths"] == [f"/metrics-service/metrics/maxmet/daily/{start}/{today}"]
+    assert rows == parse_max_metrics(REALISTIC)
 
 
-def test_a_long_span_is_chunked_without_gaps_or_overlap():
-    c = FakeClient()
-    fetch_vo2max(c, days=60)
-    spans = _spans(c.paths)
+def test_a_long_span_is_chunked_without_gaps_or_overlap(garmin):
+    pull_vo2max(days=200)
+    spans = _spans(garmin["paths"])
     assert len(spans) == 3
-    assert spans[0][0] == (date.today() - timedelta(days=59)).isoformat()
+    assert spans[0][0] == (date.today() - timedelta(days=199)).isoformat()
     assert spans[-1][1] == date.today().isoformat()
     for (_, prev_end), (next_start, _) in zip(spans, spans[1:]):
         gap = date.fromisoformat(next_start) - date.fromisoformat(prev_end)
         assert gap == timedelta(days=1)
 
 
-def test_fetch_never_raises_when_garmin_fails():
-    assert fetch_vo2max(FakeClient(boom=True), days=28) == []
+def test_a_failed_span_is_skipped_and_never_raises(garmin):
+    garmin["payload"] = REALISTIC
+    garmin["fail_on"] = {1}
+    assert pull_vo2max(days=100) == parse_max_metrics(REALISTIC)
+    assert len(garmin["paths"]) == 2
+    garmin["fail_on"] = {3}
+    assert pull_vo2max(days=28) == []
 
 
-def test_pull_skips_entirely_without_a_cached_session(monkeypatch, tmp_path):
-    # A credential login here could park a best-effort call inside the MFA wait.
-    monkeypatch.setattr(garmin_client, "TOKEN_STORE", tmp_path / "nope")
-    monkeypatch.setattr(
-        garmin_client, "_connect", lambda: pytest.fail("must not connect")
-    )
-    assert garmin_client.pull_vo2max() == []
+def test_no_key_means_no_request(garmin, monkeypatch):
+    monkeypatch.delenv(personal_api.KEY_ENV)
+    assert pull_vo2max() == []
+    assert garmin["paths"] == []
 
 
 # --- write_vo2max ----------------------------------------------------------
@@ -273,8 +276,7 @@ def test_endpoint_is_empty_not_an_error_without_data(monkeypatch):
 # --- best-effort inside the sync -------------------------------------------
 def test_a_vo2max_failure_does_not_fail_the_sync(monkeypatch, tmp_path):
     """
-    The pull reaches an endpoint nothing types, so it is the likeliest step to
-    break. A sync that pulled activities fine must still report ok.
+    VO2max is best-effort. A sync that pulled activities fine must still report ok.
     """
 
     class FakeRepo:

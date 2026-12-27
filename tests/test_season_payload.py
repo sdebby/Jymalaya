@@ -173,16 +173,16 @@ def test_a_failing_season_update_never_fails_the_sync(monkeypatch, tmp_path):
     assert summary["status"] == "ok"
     assert summary["season_plan_notice"] is None
 
-    # A failed Garmin pull (MFA pending, bad login) never reaches the season
+    # A failed Garmin pull (a rejected key, no network) never reaches the season
     # plan: it moves only on a data refresh.
     calls = []
     monkeypatch.setattr(sync_service.season_service, "on_sync", lambda repo: calls.append(1))
 
     def no_garmin(**kw):
-        raise sync_service.GarminPullError("MFA code needed")
+        raise sync_service.PersonalApiError("network", "Garmin is down", "Try again.")
 
     monkeypatch.setattr(sync_service, "pull_activities", no_garmin)
-    with pytest.raises(sync_service.GarminPullError):
+    with pytest.raises(sync_service.PersonalApiError):
         sync_service.run_sync()
     assert calls == []
 
