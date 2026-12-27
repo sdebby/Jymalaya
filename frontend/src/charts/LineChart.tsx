@@ -13,6 +13,7 @@ export interface Series {
   color: string;
   area?: boolean;
   dots?: boolean;
+  dash?: string; // stroke-dasharray, for a line that is context to another
 }
 interface XLabel {
   i: number;
@@ -252,7 +253,7 @@ export function LineChart({
                 fillOpacity={0.13}
               />
             )}
-            <path d={d} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            <path d={d} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.dash} />
             {(dots || s.dots) &&
               pts.map((p, i) => (
                 <circle key={`d${si}_${i}`} cx={p[0]} cy={p[1]} r={2.6} fill={C.card} stroke={s.color} strokeWidth={1.6} />

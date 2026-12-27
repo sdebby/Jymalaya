@@ -11,6 +11,7 @@ import { PlanSummaryModal } from "./components/PlanSummaryModal";
 import { PlanRequestsModal } from "./components/PlanRequestsModal";
 import { EventRow } from "./components/EventRow";
 import { TrainingLoadAndKpis, RecoveryTrends, Disciplines, Distributions, PastWeek, PredictedWeek, LoadFocusRow, type ChatDropHint } from "./components/Sections";
+import { ProgressRow } from "./components/ProgressRow";
 import { MonthCalendar } from "./components/MonthCalendar";
 import { TrainingDays } from "./components/TrainingDays";
 import { SeasonPlan, type SeasonCreateOpts } from "./components/SeasonPlan";
@@ -228,6 +229,7 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
     disciplines: <Disciplines workouts={workouts} />,
     distributions: <Distributions vm={vm} />,
     focus: <LoadFocusRow vm={vm} />,
+    progress: <ProgressRow workouts={workouts} />,
     past: <PastWeek workouts={workouts} onAskCoach={askCoach} onChatDropHint={setChatDropHint} />,
     predicted: (
       <PredictedWeek
@@ -299,6 +301,7 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
               {p.disciplines}
               {p.distributions}
               {p.focus}
+              {p.progress}
             </div>
           )}
           coach={p && p.chat}
@@ -331,10 +334,11 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
                   <div className="desk-days">{p.predicted}</div>
                 </>
               )}
-              {page === "sports" && (
+              {page === "progress" && (
                 <>
                   {p.disciplines}
                   {p.distributions}
+                  {p.progress}
                 </>
               )}
               {page === "calendar" && (
@@ -359,7 +363,7 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
 // on it), else the page.
 function pageTitle(page: Page, day: { date: string; offset: number; to?: string } | null): [string, string] {
   if (page === "week") return ["Next week", "What you did in the last 7 days, and what is planned for the next 7"];
-  if (page === "sports") return ["Sports", "Volume, intensity and progress in each sport"];
+  if (page === "progress") return ["Progress", "Volume, intensity and progress in each sport"];
   if (page === "calendar") return ["Calendar", "Your events, the season plan and your training month by month"];
   const d = day ? new Date(`${day.date}T12:00:00`) : new Date();
   if (day?.to) {

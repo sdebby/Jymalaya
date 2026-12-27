@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 export const PAGES = [
   { key: "trends", label: "Trends" },
   { key: "week", label: "Next week" },
-  { key: "sports", label: "Sports" },
+  { key: "progress", label: "Progress" },
   { key: "calendar", label: "Calendar" },
 ] as const;
 export type Page = (typeof PAGES)[number]["key"];

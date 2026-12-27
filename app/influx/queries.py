@@ -237,6 +237,19 @@ from(bucket: "{_bucket()}")
 '''
 
 
+def effort_samples_last_n_days(days: int) -> str:
+    """
+    Every workout's 5 s power and speed in one read: {activity_id, t, power_w?,
+    speed_mps?}. A day wider than asked, as in sampled_activity_ids.
+    """
+    return f'''
+from(bucket: "{_bucket()}")
+  |> range(start: -{days + 1}d, stop: 1d)
+  |> filter(fn: (r) => r._measurement == "workout_samples" and (r._field == "t" or r._field == "power_w" or r._field == "speed_mps"))
+  |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
+'''
+
+
 def workout_laps_for(activity_id: str) -> str:
     """One workout's laps, oldest first: {time, lap, duration_sec?, ...}."""
     return f'''

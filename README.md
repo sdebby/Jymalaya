@@ -23,7 +23,8 @@ race. The arrow by its logo minimizes it.
 - **Trends**: this week's totals, eight weeks on one time axis, and the sessions
   coming up.
 - **Next week**: the last 7 days, the next 7, and the coach chat.
-- **Sports**: each sport on its own, week by week, with heart-rate zones and sleep.
+- **Progress**: each sport on its own, week by week, with heart-rate zones, sleep,
+  aerobic efficiency and your best efforts.
 - **Calendar**: events, the season plan and your training month by month.
 
 There is a dark and a light theme, switched in Settings. On a phone the same
@@ -53,7 +54,7 @@ fitness (CTL), fatigue (ATL) and form (TSB) over the full stored history.
 The timeline on Trends draws them above your sessions, with form over Joe
 Friel's zones, and projects them over the planned days. Move over it, or use
 the slider under it, to read any day. This week's totals are above it, and the
-Sports page compares the last 8 weeks.
+Progress page compares the last 8 weeks.
 
 ![Sport cards, weekly TSS, heart-rate zones and sleep](media/sports.png)
 

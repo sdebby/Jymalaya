@@ -20,6 +20,8 @@ export interface WorkoutRow {
   elevation_loss_m?: number;
   calories?: number;
   avg_pace_sec_per_km?: number;
+  ngp_sec_per_km?: number; // Normalized Graded Pace, runs with FIT samples only
+  garmin_type?: string; // e.g. running, treadmill_running, indoor_cycling
   avg_pace_sec_per_100m?: number;
   intensity_factor?: number;
   zones_time_sec?: string; // JSON: { "Z1": seconds, ... } time-in-HR-zone
@@ -269,6 +271,20 @@ export interface WorkoutPrescription {
     duration_min?: number;
     taken_by?: string | null;
   }[];
+}
+
+// Best efforts per duration (GET /metrics/best-efforts): W on the bike, m/s on
+// the run, null where no workout lasted that long.
+export interface EffortCurve {
+  durations: number[]; // seconds
+  now: (number | null)[]; // the last window_days
+  before: (number | null)[]; // the window_days before them
+  threshold: number | null; // FTP or threshold speed, same unit
+}
+export interface BestEfforts {
+  window_days: number;
+  run: EffortCurve;
+  bike: EffortCurve;
 }
 
 export interface WorkoutAnalysis {

@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import APIRouter, HTTPException
 
+from app.config import get_athlete_profile
 from app.influx.client import InfluxRepo, drop_split_brick_parents
 from app.influx.queries import (
     daily_load_last_n_days,
+    effort_samples_last_n_days,
     recovery_last_n_days,
     vo2max_last_n_days,
     workouts_last_n_days,
 )
+from app.metrics.best_efforts import WINDOW_DAYS, best_efforts
 from app.metrics.calculator import pad_load_to
 from app.sync_service import get_status, recompute_stored_metrics
 
@@ -96,6 +101,30 @@ def metrics_recovery(days: int = 28):
         return repo.query(recovery_last_n_days(days))
     finally:
         repo.close()
+
+
+@router.get("/metrics/best-efforts")
+def metrics_best_efforts():
+    """
+    The best power (bike, W) and speed (run, m/s) held for each duration, last
+    6 weeks against the 6 before, with the profile's threshold for each sport in
+    the same unit (null when it is not set). Dashboard only.
+    """
+    days = 2 * WINDOW_DAYS
+    repo = InfluxRepo()
+    try:
+        out = best_efforts(
+            repo.query(workouts_last_n_days(days + 1)),
+            repo.query(effort_samples_last_n_days(days)),
+            date.today(),
+        )
+    finally:
+        repo.close()
+    profile = get_athlete_profile()
+    pace = profile.get("run_threshold_pace_sec_km")
+    out["bike"]["threshold"] = profile.get("ftp_w") or None
+    out["run"]["threshold"] = round(1000 / pace, 3) if pace else None
+    return out
 
 
 @router.post("/metrics/recompute")

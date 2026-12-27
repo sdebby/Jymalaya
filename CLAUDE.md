@@ -207,7 +207,7 @@ in the chat as a card with a Save to plan button, instead of being written out i
 text. See the decisions bullet below.
 
 Also built (2026-12-25): the **Timeline layout** -- on a desktop the dashboard is
-now four pages behind a side menu (Trends, Next week, Sports, Calendar) instead
+now four pages behind a side menu (Trends, Next week, Progress, Calendar) instead
 of one dense grid; Trends draws fitness, form, sessions, HRV, resting HR,
 run pace and VO2max on one shared time axis, and the coach chat is on Next week. New type and colours, and a light mode. See the decisions
 bullet below.
@@ -215,6 +215,11 @@ bullet below.
 Also built (2026-12-26): **Export .fit** -- the planned-workout modal downloads
 the session as a FIT workout file, and its footer actions are icons of one
 height. See the decisions bullet below.
+
+Also built (2026-12-27): **Aerobic Efficiency and Best Efforts** -- two cards on
+one row under the distributions on the Progress page (the phone's Trends tab), each
+with a Run / Bike toggle, over the last 12 weeks. Display only. See the decisions
+bullet below.
 
 ## Authoritative spec
 
@@ -1348,7 +1353,7 @@ notes above hold only within a page and on the phone.
   (1) **Pages are the URL hash** (`src/pages.ts`): `#trends` (called Status
   for its first day; the KPI tiles, the timeline, Coming up; also the fallback for an
   unknown hash), `#week` (Past Training over Predicted Week, the athlete's
-  ask), `#sports` (disciplines, distributions),
+  ask), `#progress` (called Sports, `#sports`, until 2026-12-27; disciplines, distributions, the efficiency / best-efforts row),
   `#calendar` (events, season plan, the month calendar, Training Days). `SideMenu.tsx` also opens
   Settings and counts down to the primary event. The arrow by its logo minimizes
   it (2026-12-26, the athlete's ask) from 216 to a 64px rail of icons (`MenuIcon.tsx`)
@@ -1390,6 +1395,23 @@ notes above hold only within a page and on the phone.
   `C.onAction` for text on it. `C.form` now means swim and the Freshness band only.
   (6) The font is Public Sans (2026-12-26, the athlete's pick; Google Fonts link in
   `index.html`, family in `index.css`), no width axis, so no `fontStretch`; small text is 12px or more outside charts.
+- **Aerobic Efficiency and Best Efforts (2026-12-27, the athlete's pick of five
+  mockups)**: `ProgressRow.tsx`. Things easy to re-break:
+  (1) **It loads its own data** (12 weeks; the dashboard's workout fetch is 60 days)
+  and again whenever `workouts` changes, so a slow or failed read never holds up the
+  dashboard.
+  (2) **Efficiency** (`src/efficiency.ts`): run = graded speed (NGP) over average HR
+  in m/beat, bike = NP over HR in W/bpm. A run with no NGP is left out, never read
+  from average pace. **Indoor is averaged apart** (hollow dots, dotted line): the
+  trainer reads far below the road, so one average would draw a false trend. It is
+  not the workout modal's Efficiency graph, which uses raw output.
+  (3) **Best efforts** (`app/metrics/best_efforts.py`, `GET /metrics/best-efforts`):
+  best average power / speed per duration from the 5 s samples, last 6 weeks against
+  the 6 before, windows by the stored `date`. One Flux read of every sample (about
+  1 s), no cache. A missing sample counts as 0. Runs start at 1 min (GPS noise).
+  Pace is drawn as speed, so faster is higher.
+  (4) They are bests of normal training, not tests, and are **not sent to Claude**.
+  `tests/test_best_efforts.py` pins the backend half.
 - **Month calendar (2026-12-26, the athlete's ask)**: `MonthCalendar.tsx` over the
   pure `src/monthCalendar.ts`, on the Calendar page and the phone's Load tab, above
   Training Days. Frontend only. Things easy to re-break:
@@ -1989,6 +2011,7 @@ app/
   influx/   client.py, queries.py
   metrics/  calculator.py
             ngp.py       # Normalized Graded Pace for run rTSS
+            best_efforts.py # best power / speed per duration, 6 weeks vs the 6 before
             analysis.py  # decoupling, half splits, power zones, stream NP
   weather/  openmeteo.py
   intervals/ client.py   # Send to device: upsert a workout on the intervals.icu calendar

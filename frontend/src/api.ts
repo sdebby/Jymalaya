@@ -1,6 +1,6 @@
 // Thin REST client. All calls go through the Vite proxy at /api -> :8080.
 
-import type { AthleteProfile, AthleteProfileIn, CoachWorkout, DeviceSendResult, RaceEvent, RaceEventIn, LoadRow, Plan, PlanRequest, PlanSession, RecoveryRow, SeasonChoice, SeasonPlan, SeasonPlanIn, SeasonSettingsIn, SeasonSplit, SeasonSplitAction, SeasonWeekAction, SyncStatus, Vo2maxRow, Weather, WeeklySchedule, WorkoutAnalysis, WorkoutPrescription, WorkoutRow, WorkoutStreams } from "./types";
+import type { AthleteProfile, AthleteProfileIn, BestEfforts, CoachWorkout, DeviceSendResult, RaceEvent, RaceEventIn, LoadRow, Plan, PlanRequest, PlanSession, RecoveryRow, SeasonChoice, SeasonPlan, SeasonPlanIn, SeasonSettingsIn, SeasonSplit, SeasonSplitAction, SeasonWeekAction, SyncStatus, Vo2maxRow, Weather, WeeklySchedule, WorkoutAnalysis, WorkoutPrescription, WorkoutRow, WorkoutStreams } from "./types";
 
 const BASE = "/api";
 
@@ -81,6 +81,7 @@ export const api = {
   // contract as vo2max: an empty list is a normal answer.
   recovery: (days = 28) => getJSON<RecoveryRow[]>(`/metrics/recovery?days=${days}`),
   workouts: (days = 28) => getJSON<WorkoutRow[]>(`/metrics/workouts?days=${days}`),
+  bestEfforts: () => getJSON<BestEfforts>(`/metrics/best-efforts`),
   events: () => getJSON<RaceEvent[]>(`/events`),
   createEvent: (event: RaceEventIn) => sendJSON<RaceEvent>("POST", `/events`, event),
   updateEvent: (eventId: string, event: RaceEventIn) => sendJSON<RaceEvent>("PUT", `/events/${eventId}`, event),

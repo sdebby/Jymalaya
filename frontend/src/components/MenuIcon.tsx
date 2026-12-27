@@ -8,7 +8,7 @@ const PATHS: Record<Page | "settings", string[]> = {
   // Day columns.
   week: ["M3 5h18v14H3z", "M9 5v14", "M15 5v14"],
   // A stopwatch.
-  sports: ["M12 7a7 7 0 1 0 0 14 7 7 0 0 0 0-14z", "M12 11v3.5l2 1.5", "M10 3h4", "M12 3v4", "M18.5 6.5l-1.4 1.4"],
+  progress: ["M12 7a7 7 0 1 0 0 14 7 7 0 0 0 0-14z", "M12 11v3.5l2 1.5", "M10 3h4", "M12 3v4", "M18.5 6.5l-1.4 1.4"],
   // A wall calendar with its rings and a marked day.
   calendar: ["M4 5h16v16H4z", "M4 10h16", "M8 3v4", "M16 3v4", "M14 15h2v2h-2z"],
   // Sliders.
