@@ -110,10 +110,9 @@ export function useDashboardData(): DashboardState {
       try {
         const [load, workouts, eventList, st, rec, vo2max, recovery, season] = await Promise.all([
           api.load(TREND_DAYS, "all"),
-          // 60 days: the Training Days grid spans two months. Every other
-          // consumer windows its own range (7-day HR zones, 8-week charts
-          // needing 55 days, the 28-day discipline cards), so the extra rows
-          // are inert there.
+          // 60 days covers the longest consumer, the 8-week charts (up to 55
+          // days). Each one windows its own range (7-day HR zones, the 28-day
+          // discipline cards), so the extra rows are inert there.
           api.workouts(60),
           api.events().catch(() => [] as RaceEvent[]),
           api.syncStatus().catch(() => null),
@@ -285,7 +284,7 @@ export function useDashboardData(): DashboardState {
   const clearCoachSummary = useCallback(() => setCoachSummary(null), []);
 
   // No refresh(): only the plan changed, and everything reading it (the week's
-  // totals, the Load Forecast) follows this state.
+  // totals, the timeline) follows this state.
   const moveSession = useCallback(
     async (fromDate: string, sessionIndex: number, toDate: string) => {
       const before = plan;

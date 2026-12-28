@@ -24,8 +24,8 @@ const DARK = {
   infoBg: "#15303a",
   warnBg: "#3a2f1a",
 
-  // Training Days grid. restCell is deliberately lighter than C.card, or rest
-  // days vanish into the card background.
+  // Neutral lines and empty tracks. restCell is deliberately lighter than
+  // C.card, or it vanishes into the card background.
   restCell: "#2a4252",
   restCellBorder: "#38535f",
 

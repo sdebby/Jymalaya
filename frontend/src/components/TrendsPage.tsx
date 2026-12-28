@@ -40,7 +40,7 @@ export function TrendsPage({ vm, workouts, plan, events, onDay }: { vm: ViewMode
   };
   return (
     <>
-      <KpiGrid data={vm.kpis} open />
+      <KpiGrid data={vm.kpis} />
       <section aria-label="Training timeline">
         {model ? <Timeline model={model} idx={idx} onIdx={pick} sel={sel} onMark={mark} hrvAvg={vm.recovery.hrv?.avg ?? null} rhrAvg={vm.recovery.restingHr?.avg ?? null} runPace={runPace} vo2max={vm.vo2max?.series ?? []} /> : <Empty label="No load data yet. Run a Garmin sync." />}
       </section>

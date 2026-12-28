@@ -328,6 +328,20 @@ body.session-dragging [data-plan-refused="true"] * {
    the components, through useMobile(). */
 .m-tab {
   -webkit-tap-highlight-color: transparent;
+  flex: 1 1 auto;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--c-muted2);
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.m-tab[aria-current="page"] {
+  background: var(--c-pageBg);
+  color: var(--c-text);
+  font-weight: 700;
 }
 @media (max-width: 1000px) {
   html {
@@ -552,9 +566,17 @@ body.session-dragging [data-plan-refused="true"] * {
   text-align: left;
   cursor: pointer;
 }
+@media (max-width: 1000px) {
+  .row-button {
+    grid-template-columns: 60px minmax(0, 1fr) minmax(72px, 22%);
+    gap: 10px;
+    padding: 12px 0;
+  }
+}
 .row-button:hover {
   background: var(--c-inner);
 }
+.m-tab:focus-visible,
 .side-link:focus-visible,
 .menu-toggle:focus-visible,
 .head-button:focus-visible,

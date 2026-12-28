@@ -1,5 +1,6 @@
 // The desktop dashboard's pages (the side menu), kept in the URL hash so the
-// back button and a reload stay on the page. The phone layout has its own tabs.
+// back button and a reload stay on the page. The phone layout has the same
+// pages as tabs at the bottom (mobile.ts).
 import { useEffect, useState } from "react";
 
 export const PAGES = [

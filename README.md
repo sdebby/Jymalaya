@@ -28,7 +28,7 @@ race. The arrow by its logo minimizes it.
 - **Calendar**: events, the season plan and your training month by month.
 
 There is a dark and a light theme, switched in Settings. On a phone the same
-dashboard becomes four tabs: Today, Load, Trends and Coach.
+pages become tabs at the bottom of the screen, with the coach chat as a fifth.
 
 ![The Trends page in the light theme](media/light-mode.png)
 
@@ -66,11 +66,8 @@ Progress page compares the last 8 weeks.
   reach.
 - A month calendar of logged and planned sessions, with each week's TSS, hours,
   distance, CTL, ATL and TSB.
-- A 60-day grid of every training day, coloured by sport.
 
 ![Month calendar with weekly totals](media/month-calendar.png)
-
-![Training days grid](media/training-days.png)
 
 ### The 7-day plan
 After every sync, Claude writes a rolling 7-day plan. It follows your training

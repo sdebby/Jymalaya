@@ -65,10 +65,6 @@ own InfluxDB — see "Deployment" below. Since 2026-09-22 there is also a true
 the sibling folder `..\Jymalaya-Container` to run on another computer with no source —
 see "Single container" below. The two-container files were kept as they were.
 
-Also built (2026-09-04): the **Training Days grid** — a 60-day
-GitHub-contribution-style history of every training day, full width directly
-below the Training Load chart. See the decisions bullet below.
-
 Also built (2026-08-27): **post-workout analysis** — an Analyze workout button on
 the completed-workout modal that pulls the activity's detailed Garmin data
 (HR/power/speed/elevation/cadence at ~30 s, laps, and the structured workout it
@@ -94,12 +90,14 @@ below.
 Also built (2026-10-19): the **Fatigue Zones chart** and a reorganised load block
 -- the Form (TSB) line drawn over its five zones directly under the Training
 Load chart, at the same width, with the Load Forecast moved up beside the KPI
-tiles. See the decisions bullet below.
+tiles. Both charts became tracks of the Trends timeline (desktop 2026-12-25,
+phone 2026-12-28). See the decisions bullet below.
 
 Also built (2026-10-20): **HRV and Resting HR trends** -- two equal cards of
 the last 28 days directly under the load block, fed by Garmin's nightly HRV and
 daily resting HR, which every sync now pulls too. Dashboard only: the coach does
-not see them yet. See the decisions bullet below.
+not see them yet. Now two tracks of the Trends timeline. See the decisions
+bullet below.
 
 Also built (2026-10-23): the **Season plan** -- a persistent week-by-week plan
 owned by code, in `data/season_plan.json` (`app/season/`). An **event plan**
@@ -197,8 +195,8 @@ the analysis, the next plan and the coach chat feed back against what was asked
 decisions bullet below.
 
 Also built (2026-12-21): the **phone layout** -- at 1000px wide and below the
-same dashboard becomes a tabbed single-column app (Today / Load / Trends /
-Coach) with touch-sized controls, full-screen modal sheets and a long press to
+same dashboard becomes a tabbed single-column app (since 2026-12-28 the desktop's
+four pages plus Coach, tabs at the bottom) with touch-sized controls, full-screen modal sheets and a long press to
 move a planned session. See the decisions bullet below.
 
 Also built (2026-12-25): **workouts drawn in the coach chat** -- a workout the
@@ -217,12 +215,12 @@ the session as a FIT workout file, and its footer actions are icons of one
 height. See the decisions bullet below.
 
 Also built (2026-12-27): **Aerobic Efficiency and Best Efforts** -- two cards on
-one row under the distributions on the Progress page (the phone's Trends tab), each
+one row under the distributions on the Progress page, each
 with a Run / Bike toggle, over the last 12 weeks. Display only. See the decisions
 bullet below.
 
 Also built (2026-12-27): **Fitness Age** -- a full-width card, the last row of the
-Progress page (the phone's Trends tab): Garmin's fitness age now and over 12 months.
+Progress page: Garmin's fitness age now and over 12 months.
 Display only. See the decisions bullet below.
 
 ## Authoritative spec
@@ -245,11 +243,7 @@ Recreate it pixel-faithfully. Two deliberate divergences, both from
 has three (VO2max was added), and that row sits **above** the past/predicted
 week rows rather than after them — the athlete asked for the forecast and trends
 next to the distributions. (On 2026-10-19 the forecast moved out of that row,
-which is two panels again: see "Fatigue Zones and the load block" below.) A
-third, from 2026-09-04: the Training Days handoff
-places its grid between the discipline cards and Weekly Volume by Discipline,
-but the athlete moved it **above the discipline cards**, directly under the
-Training Load chart — so it also sits above that row's Window dropdown.
+and since 2026-12-28 the whole row is gone, its panels being timeline tracks.)
 The discipline-cards row also sits on a **tinted band** the handoff does not
 have, enclosing the Window dropdown together with the four cards. It was a
 bright yellow dashed frame from 2026-09-04; on 2026-11-07 the athlete swapped it
@@ -259,7 +253,7 @@ its own top-edge colour. Keep the stops in the cards' order.
 Row order lives in `frontend/src/App.tsx`.
 **Since 2026-12-25 the desktop no longer follows the handoff's single grid**: the
 panels are spread over four pages (see "Timeline layout" below), so the row-order
-notes above hold only within a page and on the phone.
+notes above hold only within a page. The phone follows the same pages.
 
 ## Finalized decisions
 
@@ -312,8 +306,8 @@ notes above hold only within a page and on the phone.
   from the URL on the activity rows, at most one download per week) to `data/athlete_avatar.*` and served at
   `GET /athlete/avatar` as the dashboard logo. Every sync also pulls Garmin's
   daily running/cycling VO2max for the same incremental window into the `vo2max`
-  measurement, served at `GET /api/metrics/vo2max` and drawn as the second panel
-  of the load-focus row (the third until the forecast left it on 2026-10-19); `scripts/backfill_vo2max.py --apply` fills roughly a
+  measurement, served at `GET /api/metrics/vo2max` and drawn as a track
+  of the Trends timeline; `scripts/backfill_vo2max.py --apply` fills roughly a
   year retroactively. It also reaches the Claude plan payload, as a 4-week trend
   rather than daily points — see the VO2max-trend bullet below.
 - **VO2max (built 2026-08-26, spec'd in PRD §7.8)**: it was built ahead of the
@@ -417,117 +411,40 @@ notes above hold only within a page and on the phone.
   inline from `C.form`/`C.fit` and only the thumb and track pseudo-elements
   live in `frontend/src/index.css` (`.activity-slider`), since the codebase has
   no CSS variables or utility classes.
-- **Training Days grid (2026-09-04)**: `frontend/src/components/TrainingDays.tsx`
-  renders the last 60 days as a GitHub-contribution graph — weekday rows,
-  week columns starting on the day chosen in Settings -> Display ("Week starts
-  on", `settings.weekStart`, passed in as a prop; Sunday or Monday), every row
-  labelled (2026-10-02, the athlete's call; the handoff labelled only
-  Mon/Wed/Fri), one cell per day coloured by discipline. Design handoff:
-  `assets/260904 Triathlete dashboard design.zip`. Four decisions taken against
-  it, all easy to re-break:
-  (1) **The window ends today**, not on the Sunday before the current training
-  week as the handoff specced — a session synced this morning has to appear. So
-  the *last* column is the partial one; the first is partial too whenever the
-  window start is not a Monday.
-  (2) **Out-of-window cells are transparent, never rest days** — both the lead-in
-  before the window start and the days after today. Painting them as rest days
-  claims the athlete rested on days the panel simply does not cover. The rest
-  fill (`C.restCell` `#262a30`) is deliberately lighter than `C.card`; an earlier
-  `#1b1e23` made rest days vanish.
-  (3) **Every cell is painted at full brightness, and there is no footer.** The
-  handoff shaded each cell by the day's TSS (a floored linear ramp mixed toward
-  the card background) under a "Less/More" legend row; the athlete dropped both
-  on 2026-09-04. The grid says which disciplines were trained, not how hard —
-  the day's load is in the tooltip. Do not reintroduce the shading without the
-  legend that explains it.
-  (4) The handoff's empty right-hand 2x2 totals panel was **dropped** on the
-  athlete's call, so the grid spans the full card width; its cells are `flex: 1`
-  and land at ~150px, which is where the handoff's fixed 147px (overflowing its
-  own 896px body) evidently came from. No per-discipline totals are computed.
-  (5) **A race day inside the window is framed, never repainted** (2026-09-20):
-  the cell keeps its discipline colours and gains a `C.yellow` ring, a glow that
-  bleeds into the 5px gap (`zIndex: 1`, so it lands on top of its neighbours)
-  and a **static** glint laid over its colours — the same yellow the Predicted
-  Week's race tile uses. The shine does not move: an animated sweep was built
-  first and dropped on the athlete's call, since nothing else on the dashboard
-  animates. Race days come from the **goals** (`goals` is now a
-  prop), not the workouts: nothing on a synced activity says it was a race. A
-  race with nothing logged keeps the rest fill and still gets the ring, since
-  there is no discipline to colour it with.
-  Days are bucketed by `groupWorkoutsByDate` — moved from `Sections.tsx` to
-  `derive.ts` and exported for this panel, along with `localISO`, resolving the
-  duplication `derive.ts` already flagged. It keys on the stored `date` field,
-  so an evening workout lands on the athlete's calendar day, and it drops stale
-  unsplit brick parents. A day with 3+ disciplines splits evenly N ways.
-  **The dashboard's workout fetch is now 60 days** (`api.workouts(60)` in
-  `useDashboardData.ts`) because this panel needs it; every other consumer
-  windows its own range (7-day HR zones, 8-week charts, 28-day discipline cards),
-  so the extra rows are inert there. Tooltips are native `title` attributes and a
-  cell has no click handler.
-- **Fatigue Zones and the load block (2026-10-19)**: the athlete asked for the
-  fatigue graph the way intervals.icu draws it -- Form (TSB) over coloured zone
-  bands -- at the same width as the Training Load (FFF) chart. That width is the
-  left column of the load block (the right column is the fixed 760px KPI grid),
-  so the new card sits **directly under the Training Load chart**, and
-  everything else in the block was rearranged around it
-  (`TrainingLoadAndKpis` in `frontend/src/components/Sections.tsx`). Things
-  easy to re-break:
-  (1) **Same plot geometry as the chart above.** Both are `LineChart` with the
-  default 40px left / 14px right margins and the same 56 points, so each day
-  lines up vertically. The Fatigue Zones card is 170px tall and passes
-  `h={132}` (card less border, head and padding): the chart widens its viewBox
-  to the box's aspect at a fixed `h`, so a short card with the default `h={200}`
-  would draw its 9px text at two thirds size. `LoadForecastCard` does the same
-  with `h={height - 38}`.
-  (2) **The bands live in `frontend/src/formZones.ts`**, not in the chart, and
-  follow **Joe Friel, "Managing Training Using TSB" (2015)** -- the athlete's
-  source since 2026-10-19, with Science to Sport's "Monitoring Training Load"
-  for the caveat that race-day TSB is individual (+10..+20 for some athletes,
-  -5..+5 for others). Transitional above +25, Freshness +5 to +25, Grey Zone
-  -10 to +5, Optimal Training -30 to -10, High Risk below -30; ticks sit on the
-  boundaries. The first build used the intervals.icu split at +20; Friel puts
-  it at +25. `LineChart` gained optional `bands` (with an optional `short`
-  label, written inside the band when it is at least 11px tall -- Friel titles
-  each zone on his chart), `ticks`, `domainPad`, `showLegend` and `padTop`, all
-  defaulting to the old behaviour, so no other chart changed. The y range is
-  fixed at -45..+35 (+35, not +30, so the Transitional band is tall enough to
-  label) and only stretches if form ever leaves it (`formZoneDomain`). Open
-  ends are `Infinity` and are clamped to the plot.
-  (3) **Colour meaning.** Bands reuse the dashboard accents at 15% opacity:
-  Freshness is `C.form` blue, Optimal Training is `C.fit` green, High Risk is red,
-  Grey Zone is `C.muted`. Transitional is `C.yellow` (Friel's chart uses orange,
-  which here means bike), which elsewhere means race day and planned TSS: it is
-  the one deliberate overlap, kept because yellow is the only bright accent with
-  no discipline meaning. The form line is one colour, `C.tsb`, as on the
-  chart above (the intervals.icu line changes colour with the zone).
-  **Load-series colours (2026-10-27, design handoff
+- **Training Days grid (built 2026-09-04, removed 2026-12-28, the athlete's call)**:
+  the 60-day grid of coloured day cells is gone from the Calendar page and the
+  phone, and `TrainingDays.tsx` is deleted: the month calendar shows the
+  same days. `groupWorkoutsByDate` and `localISO` in `derive.ts` stay, shared by the
+  week panels, the month calendar and the timeline: days are keyed on the stored
+  `date` field, so an evening workout lands on the athlete's calendar day, and stale
+  unsplit brick parents are dropped. The workouts fetch stays at 60 days
+  (`api.workouts(60)`), which the 8-week charts need up to 55 of. `C.restCell` stays
+  too: the waiting screen and the sync summary use it.
+- **Form zones and load colours (2026-10-19)**: this was a Fatigue Zones card
+  under a Training Load card, with a Load Forecast beside the KPI tiles. All
+  three are gone (desktop 2026-12-25, phone 2026-12-28): the Trends timeline
+  draws fitness, fatigue, form over its zones and the projected plan days. What
+  still holds:
+  (1) **The bands live in `frontend/src/formZones.ts`** and follow **Joe Friel,
+  "Managing Training Using TSB" (2015)**, with Science to Sport's "Monitoring
+  Training Load" for the caveat that race-day TSB is individual (+10..+20 for
+  some athletes, -5..+5 for others). Transitional above +25, Freshness +5 to
+  +25, Grey Zone -10 to +5, Optimal Training -30 to -10, High Risk below -30.
+  The first build used the intervals.icu split at +20; Friel puts it at +25.
+  Open ends are `Infinity` and are clamped to the plot.
+  (2) **Band colours** reuse the dashboard accents: Freshness is `C.form` blue,
+  Optimal Training `C.fit` green, High Risk red, Grey Zone `C.muted`.
+  Transitional is `C.yellow`, which elsewhere means race day and planned TSS: the
+  one deliberate overlap. The form line is one colour, `C.tsb`.
+  (3) **Load-series colours (2026-10-27, design handoff
   `assets/KpiGridVisual colors.tsx`)**: Fitness / Fatigue / Form have their own
-  tokens, `C.ctl` teal, `C.atl` pink, `C.tsb` silver, everywhere they are drawn
-  (KPI gauges, both load charts, the Load Forecast's projected CTL, the season
-  plan's CTL line), so a load line never reads as swim / bike / run. `C.fit` /
-  `C.fat` / `C.form` keep their names but now mean run / bike / swim, primary
-  buttons and the zone bands.
-  (4) **No per-zone summary card.** A "days in each zone" key under the KPI tiles
-  was drawn first and dropped on the athlete's call. The card head shows the
-  current zone, how many days in a row form has been in it
-  (`formZoneStreak`), and Friel's one-line meaning ("now: High Risk, 4 days ·
-  overreaching, ease off within a few days"). The streak, not a total, because
-  Friel's High Risk limit is a few days at a time; past three days there the
-  count turns red. The hover tooltip names the zone of the day under the cursor.
-  (5) **The Load Forecast moved** from the load-focus row into the load block,
-  under the KPI tiles, because it is the continuation of the Fitness line beside
-  it. The KPI grid shrank from 246 to 216px to make room (tiles ~103px), the
-  forecast went from 230 to 200px, and the load-focus row is two panels (Run
-  Pace Trend, VO2max) at half width each. This reverses part of the 2026-08-26
-  decision to keep the forecast next to the distributions.
-  (6) Nothing backend: the Form series was already in `vm.loadChart.tsb`, and
-  the zone of "now" comes from `vm.current.tsb`. The x labels are dates a week
-  apart plus "now", where the Training Load chart above says "8 wks ago".
+  tokens, `C.ctl` teal, `C.atl` pink, `C.tsb` silver, everywhere they are drawn,
+  so a load line never reads as swim / bike / run. `C.fit` / `C.fat` / `C.form`
+  keep their names but mean run / bike / swim and the zone bands.
 - **HRV and resting HR (2026-10-20, conscious divergence from PRD §13)**: the
-  PRD puts HRV analysis out of scope; this is **display only**, two 28-day cards
-  (`RecoveryTrends` in `Sections.tsx`, between `TrainingLoadAndKpis` and
-  `TrainingDays` in `App.tsx`). Spec: `assets/HANDOFF-recovery-trends.md` and the
-  design system's `RecoveryTrends` README; the colours are the `C.hrv` /
+  PRD puts HRV analysis out of scope; this is **display only**, two tracks
+  of the Trends timeline (they were two 28-day cards until 2026-12-28, spec
+  `assets/HANDOFF-recovery-trends.md`); the colours are the `C.hrv` /
   `C.restingHr` aliases of purple and red (the athlete kept the system red).
   Things easy to re-break:
   (1) **Source**: two Garmin RANGE endpoints through `connectapi`, both confirmed
@@ -550,12 +467,7 @@ notes above hold only within a page and on the phone.
   (bpm), midnight UTC like `vo2max`; each field is written only when present so
   a one-field re-pull never blanks the other. Served at `GET /api/metrics/recovery`.
   (4) **Gaps stay gaps** (`recoveryTrend` in `derive.ts`): unlike `vo2maxTrend`,
-  nothing is forward-filled, since a reading belongs to one night. `LineChart`
-  gained null values (the line breaks, no dot, the domain ignores them),
-  `padL`/`padR`/`padB`, `refLine` (the dashed 28-day mean) and
-  `tipLayout="single"`; the gridline and crosshair colours moved to
-  `C.gridline` / `C.crosshair`, at the same values. The y ranges (HRV 40-80 by
-  10, RHR 44-60 by 4) stretch in whole steps (`frontend/src/recovery.ts`).
+  nothing is forward-filled, since a reading belongs to one night: the line breaks.
   (5) **Not sent to Claude**: nothing in `prompt_builder.py` reads `recovery`,
   and `tests/test_recovery.py` pins that neither the plan payload nor the coach
   context mentions it. Adding it later is a deliberate decision, not a leak.
@@ -579,7 +491,7 @@ notes above hold only within a page and on the phone.
   weeks-out is `(race_date - week_start).days // 7`, `_goal_block`'s floor. The
   taper length is the phase line too (70.3 tapers 4 weeks, 140.6 5, custom 4);
   `TAPER_FACTORS` size it off the highest loading week.
-  (2) **Fatigue numbers are the Friel zones** of the Fatigue Zones chart
+  (2) **Fatigue numbers are the Friel zones** of the form track
   (`frontend/src/formZones.ts`), not the handoff's: bands Fresh >= +5, OK
   -10..+5, Tired -30..-10, High < -30 (or < -20 at two check-ins in a row); the
   sync gate lowers the next loading week 20% below -30 and halves this week /
@@ -817,12 +729,11 @@ notes above hold only within a page and on the phone.
   backend. The pulse keeps the dashboard's red on request (design B of the
   three shown), and `prefers-reduced-motion` stops it.
 - **Trend charts span 8 weeks (2026-11-08, the athlete's call; they were 4)**:
-  Training Load, Fatigue Zones, Weekly Volume by Discipline, TSS by Week, Run
-  Pace Trend and VO2max all read `TREND_WEEKS` / `TREND_DAYS` (8 / 56) in
+  the Trends timeline and the weekly charts on Progress all read `TREND_WEEKS` / `TREND_DAYS` (8 / 56) in
   `frontend/src/derive.ts`; `useDashboardData.ts` asks `/metrics/load` and
   `/metrics/vo2max` for 56 days, and the 60-day workouts fetch already covers 8
   calendar weeks (55 days at most). Unchanged on purpose: the HRV / resting HR
-  cards (28 days), the discipline cards' Window dropdown, the KPI tiles' "vs
+  averages (28 days), the discipline cards' Window dropdown, the KPI tiles' "vs
   4-wk avg" and the 7-day HR zones. To fill them from the first sync, a sync
   into an empty store (new install, or after `DELETE /api/data` -- detected by
   `_history_blank` in `app/sync_service.py`, since a reset keeps `last_sync`)
@@ -1158,9 +1069,9 @@ notes above hold only within a page and on the phone.
   (`visibleEvents` / `isPastEvent` in `frontend/src/derive.ts`). **Display only
   -- never delete it from storage**, which is what the athlete first asked for:
   post-race recovery reads 21 days back (`RECENT_RACE_DAYS`, and rule 18's table
-  runs to day 22) and the Training Days grid frames race days 60 back, so only
-  `EventRow` (and the modal it opens) gets the filtered list; `TrainingDays` and
-  `PredictedWeek` keep the full one (less calendar-only events, see the next
+  runs to day 22) and the month calendar shows events on past dates, so only
+  `EventRow` (and the modal it opens) gets the filtered list; `MonthCalendar`
+  keeps the full one, `PredictedWeek` too (less calendar-only events, see the next
   bullet), and `GET /api/events` is unfiltered.
   `visibleEvents` keeps date-less events (`"" < cutoff` is the `last_race`
   trap). The primary is picked from the visible list: the nearest upcoming
@@ -1181,8 +1092,8 @@ notes above hold only within a page and on the phone.
   `"false"` as off. Keep it that way; `is_participating` defaults the same way
   for plain dicts, which is why every older event fixture stays valid.
   (3) **Dashboard split**: the Primary Event panel is chosen from participating
-  events only (`primaryOf`), and `TrainingDays` / `PredictedWeek` get
-  `racingEvents` (race-day ring and race tile are drawn only for events the
+  events only (`primaryOf`), and `PredictedWeek` gets
+  `racingEvents` (the race tile is drawn only for events the
   athlete is racing). A calendar-only event stays in **All events** and the
   Manage events list, dimmed (`NOT_RACING_OPACITY`) with "not racing" in place
   of the countdown: that list is the only way back into the modal to switch it
@@ -1347,14 +1258,15 @@ notes above hold only within a page and on the phone.
   refuses the drop, the card's own day included, get `drag-dimmed`. On a phone
   only the panel itself dims.
   `tests/test_plan_move_route.py` pins the route.
-- **Timeline layout (2026-12-25, the athlete's pick of three mockups)**: desktop
-  only; at 1000px and below the phone tabs stay, in the new colours and font.
+- **Timeline layout (2026-12-25, the athlete's pick of three mockups)**: the
+  desktop's pages; since 2026-12-28 the phone's tabs are the same pages (see
+  "Phone layout" below).
   Things easy to re-break:
   (1) **Pages are the URL hash** (`src/pages.ts`): `#trends` (called Status
   for its first day; the KPI tiles, the timeline, Coming up; also the fallback for an
   unknown hash), `#week` (Past Training over Predicted Week, the athlete's
   ask), `#progress` (called Sports, `#sports`, until 2026-12-27; disciplines, distributions, the efficiency / best-efforts row, fitness age),
-  `#calendar` (events, season plan, the month calendar, Training Days). `SideMenu.tsx` also opens
+  `#calendar` (events, season plan, the month calendar). `SideMenu.tsx` also opens
   Settings and counts down to the primary event. The arrow by its logo minimizes
   it (2026-12-26, the athlete's ask) from 216 to a 64px rail of icons (`MenuIcon.tsx`)
   for the pages and Settings, with no event countdown (both the athlete's call);
@@ -1364,21 +1276,19 @@ notes above hold only within a page and on the phone.
   conversation, an in-flight answer or an attachment. Ask coach from another page
   opens Next week first and attaches after the page has changed (`pendingAsk` in
   `App.tsx`): the chat scrolls to itself, which a hidden element cannot do.
-  (3) **On a desktop the timeline replaces** Training Load, Fatigue Zones, Load
-  Forecast and the HRV / resting HR cards; those components are still used on
-  the phone's Load tab. `buildTimeline` (`src/timeline.ts`) projects the plan
+  (3) **The timeline replaces** the Training Load, Fatigue Zones, Load Forecast,
+  HRV / resting HR, Run Pace Trend and VO2max cards, whose components are
+  deleted. `buildTimeline` (`src/timeline.ts`) projects the plan
   days with `step` from `forecast.ts`: today starts from the stored load and adds
   only what is still planned today. Bands and zone names come from
   `formZones.ts`. `charts/Timeline.tsx` reads one day at a time (hover, or the
   slider for the keyboard), and the page title is that day.
   The eight KPI tiles moved here from Sports on 2026-12-26 (the athlete's ask), in
-  place of eight text facts: `KpiGrid open` draws them in the page's own style, a
-  rule above each and no card. The phone's Load tab keeps the cards.
-  Its VO2max track (2026-12-26) draws the same forward-filled series as the
-  phone's card, aligned from today backwards and never projected. Its Run pace track
+  place of eight text facts: `KpiGrid` draws them in the page's own style, a
+  rule above each and no card.
+  Its VO2max track (2026-12-26) draws the forward-filled series, aligned from today backwards and never projected. Its Run pace track
   (`weeklyRunPace`, 2026-12-26) is one dot per Monday-start week, the faster pace
-  higher, and a week with no run is skipped. Both cards (`LoadFocusRow`) left Sports
-  that day, the athlete's call; the phone's Trends tab keeps them.
+  higher, and a week with no run is skipped.
   **Dragging marks days (2026-12-26, the athlete's ask)**: with the mouse button
   held, a range of days is marked and every track draws (dotted) and reads its
   average over them (`rangeAverages` in `src/timeline.ts`); the page title is the
@@ -1430,8 +1340,8 @@ notes above hold only within a page and on the phone.
   0.9 at 49), so the chart marks it, read off `actual_age`.
   (5) **Not sent to Claude**; `tests/test_fitness_age.py` pins it.
 - **Month calendar (2026-12-26, the athlete's ask)**: `MonthCalendar.tsx` over the
-  pure `src/monthCalendar.ts`, on the Calendar page and the phone's Load tab, above
-  Training Days. Frontend only. Things easy to re-break:
+  pure `src/monthCalendar.ts`, on the Calendar page.
+  Frontend only. Things easy to re-break:
   (1) Whole weeks from `settings.weekStart`: logged workouts filled in the sport's
   colour, planned sessions dashed (today and later only), events on their date
   (a calendar-only one says "not racing"). A click opens the usual modals.
@@ -1449,13 +1359,23 @@ notes above hold only within a page and on the phone.
   either way round and tablets in portrait; the desktop grid needs far more),
   `useIsMobile()` and `MobileContext`; `App.tsx` builds every panel once and
   places it in the desktop page or in `MobileShell`. Things easy to re-break:
-  (1) **Tabs, the athlete's pick over one long scroll**: Today (events row,
-  Next 7 Days, Past Training -- both as day lists, newest first in the past),
-  Load (season plan, load block, HRV / RHR, Training Days), Trends
-  (disciplines, distributions, pace, VO2max), Coach (the chat at full height).
-  Text labels only (`MobileTabBar`). Every tab stays mounted, hidden, so the
+  (1) **The tabs are the desktop's pages plus Coach (2026-12-28, the athlete's
+  ask: the phone must look and feel like the desktop, tabs still at the
+  bottom)**: Trends, Next week, Progress, Calendar, Coach (`MOBILE_TABS` in
+  `mobile.ts`, built from `PAGES`). They were Today / Load / Trends / Coach, with
+  panels of their own. So a change to a page reaches both; never add a
+  phone-only panel. Above the page: a sticky strip (`MobileBar`: logo, countdown
+  to the primary event, which opens Calendar, and Settings), then the desktop's
+  page head (title, Synced, Re-sync plan, Sync Garmin), which scrolls away. Two
+  differences on purpose: Next week lists the plan before past training, and
+  the chat is its own tab at full height. Text labels only (`MobileTabBar`,
+  active tab marked like the side menu). Every tab stays mounted, hidden, so the
   chat keeps its conversation and an in-flight answer; each tab keeps its own
   scroll; the open tab is `tricoach.mobileTab` in localStorage.
+  **The timeline on a phone** stacks each track's name and reading above a
+  full-width plot. A tap or a sideways swipe picks the day, a vertical swipe
+  scrolls the page (`touch-action: pan-y`), and a sticky line names the day.
+  Marking a range of days for averages needs a mouse.
   (2) **Styling is two layers**: structure through `useMobile()` in the
   components, and simple overrides as `m-*` classes with `!important` under a
   `@media (max-width: 1000px)` in `index.css` (`m-1col`, `m-2col`, `m-sheet`,
@@ -1465,8 +1385,7 @@ notes above hold only within a page and on the phone.
   (3) **Modals**: big ones are full-screen sheets (`m-scrim` + `m-sheet`, on
   `ModalScrim` / `ModalShell` and each own-scrim modal), small ones rise from
   the bottom (`m-scrim-dialog` + `m-dialog`). A new modal needs the classes.
-  The sticky header is z-index 45, above the tab bar (40), because Settings
-  opens from inside it.
+  Settings opens from `App.tsx`'s modals, for both layouts.
   (4) **Touch drag**: `useSessionDrag({ touch })` lifts a plan card after a
   380 ms still press (a move first is a scroll), then blocks scrolling through
   a document `touchmove` listener that is non-passive for as long as touch
@@ -1477,7 +1396,7 @@ notes above hold only within a page and on the phone.
   the input (the keyboard would cover the chip).
   (5) **Keyboard**: the viewport meta has `interactive-widget=resizes-content`
   and `viewport-fit=cover`; the chat tab sizes itself with `100dvh` less the
-  measured header, and the tab bar steps aside while a text field has focus.
+  measured strip (`--m-strip`), and the tab bar steps aside while a text field has focus.
   Inputs are 16px on a phone (iOS zooms into anything smaller). Charts need
   no change: a tap fires the compatibility mouse events their tooltips use.
   (6) `public/manifest.webmanifest` lets the page be added to a home screen.
@@ -2069,7 +1988,7 @@ frontend/                # React + Vite implementation of the Option A dashboard
 Also built beyond the PRD milestones: the Option A frontend; live sync-phase in the Sync button; coach chat
 plan-editing tools with attach-a-workout; athlete profile settings UI; full
 data reset (`DELETE /api/data`); the phone layout; the running/cycling VO2max panel (56 daily
-points); post-workout analysis; the 60-day Training Days grid; the Phase 2
+points); post-workout analysis; the Phase 2
 container stack; plan changes that survive a re-sync (athlete-requested
 days); Send to device through intervals.icu; the event Participating toggle;
 the HRV / Resting HR trend cards; the Season plan (event and fitness);

@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { C, type ThemeName } from "../theme";
-import { SettingsModal } from "./SettingsModal";
-import type { AppSettings } from "../settings";
-import type { SyncStatus } from "../types";
+import { C } from "../theme";
+import type { RaceEvent, SyncStatus } from "../types";
 import { useMobile } from "../mobile";
+import { daysTo } from "./EventRow";
+import { MenuIcon } from "./MenuIcon";
 
 // Human wording for the backend's live sync_phase keys. Unknown/future keys
 // fall back to plain "Syncing…".
@@ -21,6 +21,8 @@ function lastSync(iso: string): string {
   return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${time}`;
 }
 
+// The page's title with the sync controls beside it (under it on a phone). The
+// pages and Settings are in the side menu, or in MobileBar and the tab bar.
 export function TopBar({
   status,
   syncing,
@@ -28,17 +30,8 @@ export function TopBar({
   onSync,
   replanning,
   onReplan,
-  settings,
-  onSettingsChange,
-  onDataDeleted,
-  onRecalculated,
-  onInstructionsSaved,
-  showSettings,
-  onShowSettings,
   title,
   subtitle,
-  theme,
-  onToggleTheme,
 }: {
   status: SyncStatus | null;
   syncing: boolean;
@@ -46,100 +39,64 @@ export function TopBar({
   onSync: () => void;
   replanning: boolean;
   onReplan: () => void;
-  settings: AppSettings;
-  onSettingsChange: (s: AppSettings) => void;
-  onDataDeleted: () => void;
-  onRecalculated?: () => void;
-  onInstructionsSaved?: (seasonPlanNote: string | null) => void;
-  // Owned by App, so the fresh-start welcome note can open Settings too.
-  showSettings: boolean;
-  onShowSettings: (open: boolean) => void;
   title: string;
   subtitle: string;
-  theme: ThemeName;
-  onToggleTheme: () => void;
 }) {
   const mobile = useMobile();
   const last = status?.last_sync ? lastSync(status.last_sync) : "never";
   const busy = syncing || replanning;
-  const settingsModal = showSettings && (
-    <SettingsModal theme={theme} onToggleTheme={onToggleTheme} settings={settings} onClose={() => onShowSettings(false)} onSave={onSettingsChange} onDataDeleted={onDataDeleted} onRecalculated={onRecalculated} onInstructionsSaved={onInstructionsSaved} />
-  );
-  if (mobile) {
-    // Phone: the title and a short last-sync line, then the three controls at
-    // touch size. The long sync-phase wording goes on a strip under the bar,
-    // where it does not push the buttons around.
-    const lastShort = status?.last_sync
-      ? new Date(status.last_sync).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })
-      : "never";
-    const btn = { display: "flex", alignItems: "center", justifyContent: "center", gap: 6, height: 36, borderRadius: 6, fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", fontFamily: "inherit" } as const;
-    return (
-      <div style={{ background: C.bar, borderBottom: `1px solid ${C.border}`, paddingTop: "env(safe-area-inset-top)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px" }}>
-          <Logo />
-          <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: C.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Jymalaya</div>
-            <div style={{ fontSize: 12, color: C.muted, whiteSpace: "nowrap" }}>Synced {lastShort}</div>
-          </div>
-          <button
-            type="button"
-            onClick={busy ? undefined : onReplan}
-            disabled={busy}
-            aria-label="Re-sync plan"
-            style={{ ...btn, padding: "0 9px", background: C.card, border: `1px solid ${C.cardBorder}`, color: C.textChip, opacity: busy && !replanning ? 0.5 : 1 }}
-          >
-            {replanning && <Spinner />}
-            {replanning ? "Planning" : "Re-plan"}
-          </button>
-          <button
-            type="button"
-            onClick={busy ? undefined : onSync}
-            disabled={busy}
-            style={{ ...btn, padding: "0 14px", minWidth: 64, background: syncing ? C.cardBorder : C.action, border: "none", color: C.onAction, opacity: replanning ? 0.5 : 1 }}
-          >
-            {syncing && <Spinner />}
-            {syncing ? "Syncing" : "Sync"}
-          </button>
-          <button
-            type="button"
-            onClick={() => onShowSettings(true)}
-            title="Settings"
-            aria-label="Settings"
-            style={{ ...btn, width: 36, padding: 0, flex: "none", background: C.card, border: `1px solid ${C.cardBorder}`, fontSize: 17, color: C.textChip }}
-          >
-            ⚙
-          </button>
-        </div>
-        {syncing && (
-          <div role="status" style={{ padding: "5px 12px", fontSize: 13, color: C.action, background: C.infoBg, borderTop: `1px solid ${C.border}` }}>
-            {(syncPhase && PHASE_LABELS[syncPhase]) || "Syncing…"}
-          </div>
-        )}
-        {settingsModal}
-      </div>
-    );
-  }
-  // Desktop: the page's title with the sync controls beside it. The pages and
-  // Settings are in the side menu.
+  // On a phone the two buttons share what the sync time leaves of the row, or
+  // take the next row together.
+  const btn = mobile ? { flex: "1 0 auto", padding: "0 6px", fontSize: 14 } : undefined;
   return (
     <header style={{ display: "flex", flexWrap: "wrap", gap: "12px 24px", alignItems: "center", justifyContent: "space-between" }}>
-      <div>
-        <h1 style={{ margin: 0, fontSize: 28, lineHeight: 1.3, fontWeight: 700, letterSpacing: "-.01em" }}>{title}</h1>
-        <div style={{ color: C.muted2 }}>{subtitle}</div>
+      <div style={mobile ? { flexBasis: "100%" } : undefined}>
+        <h1 style={{ margin: 0, fontSize: mobile ? 24 : 28, lineHeight: 1.3, fontWeight: 700, letterSpacing: "-.01em" }}>{title}</h1>
+        <div style={{ color: C.muted2, fontSize: mobile ? 15 : undefined }}>{subtitle}</div>
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
-        <span style={{ fontSize: 14, color: C.muted2 }}>Synced {last}</span>
-        <button type="button" className="head-button" onClick={onReplan} disabled={busy} title="Ask the AI coach for a fresh 7-day plan from current data (no Garmin sync)" style={{ opacity: busy && !replanning ? 0.5 : 1 }}>
-          {replanning && <Spinner />}
-          {replanning ? "Re-planning…" : "Re-sync plan"}
-        </button>
-        <button type="button" className="head-button primary" onClick={onSync} disabled={busy} style={{ opacity: syncing ? 0.85 : replanning ? 0.5 : 1 }}>
-          {syncing && <Spinner />}
-          {syncing ? (syncPhase && PHASE_LABELS[syncPhase]) || "Syncing…" : "Sync Garmin"}
-        </button>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: mobile ? 8 : 10, alignItems: "center", flex: mobile ? "1 1 100%" : undefined }}>
+        <span style={{ fontSize: mobile ? 13 : 14, color: C.muted2, whiteSpace: "nowrap" }}>Synced {last}</span>
+        <div style={{ display: "flex", gap: mobile ? 8 : 10, flex: mobile ? "1 0 auto" : undefined }}>
+          <button type="button" className="head-button" onClick={onReplan} disabled={busy} title="Ask the AI coach for a fresh 7-day plan from current data (no Garmin sync)" style={{ ...btn, opacity: busy && !replanning ? 0.5 : 1 }}>
+            {replanning && <Spinner />}
+            {replanning ? "Re-planning…" : "Re-sync plan"}
+          </button>
+          <button type="button" className="head-button primary" onClick={onSync} disabled={busy} style={{ ...btn, opacity: syncing ? 0.85 : replanning ? 0.5 : 1 }}>
+            {syncing && <Spinner />}
+            {syncing ? (syncPhase && PHASE_LABELS[syncPhase]) || "Syncing…" : "Sync Garmin"}
+          </button>
+        </div>
       </div>
-      {settingsModal}
     </header>
+  );
+}
+
+// The phone's strip at the top: the head of the desktop side menu, with its
+// countdown to the primary event (which opens the Calendar tab) and Settings.
+export function MobileBar({ primary, onCalendar, onSettings }: { primary: RaceEvent | null; onCalendar: () => void; onSettings: () => void }) {
+  const days = primary ? daysTo(primary.race_date) : null;
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "calc(6px + env(safe-area-inset-top)) 8px 6px 16px", background: C.bar, borderBottom: `1px solid ${C.border}` }}>
+      <Logo />
+      <span style={{ fontSize: 18, fontWeight: 800 }}>Jymalaya</span>
+      <button
+        type="button"
+        onClick={onCalendar}
+        style={{ flex: 1, minWidth: 0, minHeight: 44, padding: 0, border: 0, background: "none", textAlign: "right", fontSize: 14, color: C.muted2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", cursor: "pointer" }}
+      >
+        {primary && days != null && days >= 0 ? (
+          <>
+            {days > 0 && <strong style={{ fontSize: 18, color: C.text }}>{days}</strong>}
+            {days > 0 ? ` day${days === 1 ? "" : "s"} to ${primary.name}` : `Race day: ${primary.name}`}
+          </>
+        ) : (
+          <span style={{ color: C.action }}>Add your next event</span>
+        )}
+      </button>
+      <button type="button" onClick={onSettings} className="side-link" title="Settings" aria-label="Settings" style={{ flex: "none", width: 44, padding: 0, justifyContent: "center" }}>
+        <MenuIcon name="settings" />
+      </button>
+    </div>
   );
 }
 

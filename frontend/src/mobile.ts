@@ -5,6 +5,7 @@
 // classes in index.css: keep the two in step.
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { PAGES, type Page } from "./pages";
 
 // Phones in either orientation and tablets in portrait. The desktop grid needs
 // well over this (the load block alone is 760px of KPI tiles plus the charts),
@@ -32,20 +33,16 @@ export function useMobile(): boolean {
   return useContext(MobileContext);
 }
 
-// The bottom tab bar's tabs, in order. Labels only: the style rules forbid icons.
-export const MOBILE_TABS = [
-  { key: "today", label: "Today" },
-  { key: "load", label: "Load" },
-  { key: "trends", label: "Trends" },
-  { key: "coach", label: "Coach" },
-] as const;
-export type MobileTab = (typeof MOBILE_TABS)[number]["key"];
+// The bottom tab bar's tabs: the desktop's pages, then the coach, which a phone
+// has no room for under Next week. Labels only: the style rules forbid icons.
+export const MOBILE_TABS: readonly { key: MobileTab; label: string }[] = [...PAGES, { key: "coach", label: "Coach" }];
+export type MobileTab = Page | "coach";
 
 const TAB_KEY = "tricoach.mobileTab";
 
 export function loadMobileTab(): MobileTab {
   const v = localStorage.getItem(TAB_KEY);
-  return MOBILE_TABS.some((t) => t.key === v) ? (v as MobileTab) : "today";
+  return MOBILE_TABS.some((t) => t.key === v) ? (v as MobileTab) : "trends";
 }
 
 export function saveMobileTab(tab: MobileTab) {

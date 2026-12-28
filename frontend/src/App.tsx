@@ -1,24 +1,24 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { applyTheme, C, loadTheme, type ThemeName } from "./theme";
 import { useDashboardData } from "./useDashboardData";
 import { isParticipating, visibleEvents } from "./derive";
 import { DEFAULT_SETTINGS, loadSettings, loadWelcomeSeen, saveSettings, saveWelcomeSeen, type AppSettings } from "./settings";
 import type { CoachAttachment } from "./types";
-import { TopBar } from "./components/TopBar";
+import { MobileBar, TopBar } from "./components/TopBar";
+import { SettingsModal } from "./components/SettingsModal";
 import { GarminErrorModal } from "./components/GarminErrorModal";
 import { PlanSummaryModal } from "./components/PlanSummaryModal";
 import { PlanRequestsModal } from "./components/PlanRequestsModal";
 import { EventRow } from "./components/EventRow";
-import { TrainingLoadAndKpis, RecoveryTrends, Disciplines, Distributions, PastWeek, PredictedWeek, LoadFocusRow, type ChatDropHint } from "./components/Sections";
+import { Disciplines, Distributions, PastWeek, PredictedWeek, type ChatDropHint } from "./components/Sections";
 import { ProgressRow } from "./components/ProgressRow";
 import { FitnessAgeCard } from "./components/FitnessAgeCard";
 import { MonthCalendar } from "./components/MonthCalendar";
-import { TrainingDays } from "./components/TrainingDays";
 import { SeasonPlan, type SeasonCreateOpts } from "./components/SeasonPlan";
 import { SeasonPlanModal } from "./components/SeasonPlanModal";
 import { SideMenu } from "./components/SideMenu";
 import { ComingUp, TrendsPage } from "./components/TrendsPage";
-import { usePage, type Page } from "./pages";
+import { PAGES, usePage, type Page } from "./pages";
 import { CoachChat } from "./components/CoachChat";
 import { MobileTabBar } from "./components/MobileTabBar";
 import { MobileContext, TAB_BAR_H, loadMobileTab, saveMobileTab, useIsMobile, type MobileTab } from "./mobile";
@@ -79,16 +79,16 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
   const page = usePage();
   // The day the timeline points at, for the page title; null is today.
   const [day, setDay] = useState<{ date: string; offset: number; to?: string } | null>(null);
-  useEffect(() => setDay(null), [page]);
-  const [title, subtitle] = pageTitle(page, day);
-
   const mobile = useIsMobile();
+  useEffect(() => setDay(null), [page, mobile]);
   const [tab, setTabState] = useState<MobileTab>(loadMobileTab);
   // Each tab keeps its own scroll position, as separate screens do.
   const tabScroll = useRef<Partial<Record<MobileTab, number>>>({});
   const tabRef = useRef(tab);
   tabRef.current = tab;
   const pendingScroll = useRef<number | null>(null);
+  // The coach's tab shows no page title.
+  const [title, subtitle] = pageTitle(!mobile ? page : tab === "coach" ? "week" : tab, day);
   const setTab = useCallback((next: MobileTab) => {
     if (next === tabRef.current) {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -169,6 +169,9 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
 
   const modals: ReactNode = (
     <>
+      {showSettings && (
+        <SettingsModal theme={theme} onToggleTheme={toggleTheme} settings={settings} onClose={() => setShowSettings(false)} onSave={updateSettings} onDataDeleted={handleDataDeleted} onRecalculated={refresh} onInstructionsSaved={(note) => { refresh(); if (note) showNotice(note); }} />
+      )}
       {garminFailure && (
         <GarminErrorModal
           failure={garminFailure}
@@ -200,11 +203,11 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
   );
 
   const topBar = (
-    <TopBar status={status} syncing={syncing} syncPhase={syncPhase} onSync={startSync} replanning={replanning} onReplan={startReplan} settings={settings} onSettingsChange={updateSettings} onDataDeleted={handleDataDeleted} onRecalculated={refresh} onInstructionsSaved={(note) => { refresh(); if (note) showNotice(note); }} showSettings={showSettings} onShowSettings={setShowSettings} title={title} subtitle={subtitle} theme={theme} onToggleTheme={toggleTheme} />
+    <TopBar status={status} syncing={syncing} syncPhase={syncPhase} onSync={startSync} replanning={replanning} onReplan={startReplan} title={title} subtitle={subtitle} />
   );
-  // Only the events row hides long-finished events; the grid and the predicted
-  // week still need them for race days. It also keeps the calendar-only ones,
-  // which the grid and the week must not draw as races.
+  // Only the events row hides long-finished events; the month calendar
+  // and the predicted week still need them. It also keeps the calendar-only
+  // ones, which the week must not draw as races.
   const eventRow = (
     <EventRow primary={primaryEvent} weather={weather} events={visibleEvents(events)} onChanged={refresh} onPlan={(eventId) => setSeasonCreate({ eventId })} seasonPlan={seasonPlan} />
   );
@@ -215,13 +218,15 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
   // not jump and the chat keeps its scroll.
   const p = vm && {
     season: <SeasonPlan plan={seasonPlan} events={racingEvents} onCreate={(opts) => setSeasonCreate(opts ?? {})} onChanged={refresh} onAskCoach={askCoach} />,
-    load: <TrainingLoadAndKpis vm={vm} plan={plan} />,
-    recovery: <RecoveryTrends vm={vm} />,
-    days: <TrainingDays workouts={workouts} events={racingEvents} weekStart={settings.weekStart} />,
+    trends: (
+      <>
+        <TrendsPage vm={vm} workouts={workouts} plan={plan} events={racingEvents} onDay={setDay} />
+        <ComingUp plan={plan} onAskCoach={askCoach} />
+      </>
+    ),
     month: <MonthCalendar timeline={vm.timeline} workouts={workouts} plan={plan} events={events} weekStart={settings.weekStart} onAskCoach={askCoach} />,
     disciplines: <Disciplines workouts={workouts} />,
     distributions: <Distributions vm={vm} />,
-    focus: <LoadFocusRow vm={vm} />,
     progress: (
       <>
         <ProgressRow workouts={workouts} />
@@ -267,41 +272,38 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
         <MobileShell
           tab={tab}
           onTab={setTab}
-          header={
+          bar={
             <>
-              {topBar}
+              <MobileBar primary={primaryEvent} onCalendar={() => setTab("calendar")} onSettings={() => setShowSettings(true)} />
               {notices}
             </>
           }
+          head={topBar}
           modals={modals}
-          today={
-            <>
-              {eventRow}
-              {p && (
-                <div style={MOBILE_STACK}>
-                  {p.predicted}
-                  {p.past}
-                </div>
-              )}
-            </>
-          }
-          load={p && (
-            <div style={MOBILE_STACK}>
-              {p.season}
-              {p.load}
-              {p.recovery}
-              {p.month}
-              {p.days}
-            </div>
-          )}
-          trends={p && (
-            <div style={MOBILE_STACK}>
-              {p.disciplines}
-              {p.distributions}
-              {p.focus}
-              {p.progress}
-            </div>
-          )}
+          pages={{
+            trends: p?.trends,
+            // The plan first: under seven past days it would start a screen down.
+            week: p && (
+              <>
+                {p.predicted}
+                {p.past}
+              </>
+            ),
+            progress: p && (
+              <>
+                {p.disciplines}
+                {p.distributions}
+                {p.progress}
+              </>
+            ),
+            calendar: (
+              <>
+                {eventRow}
+                {p && p.season}
+                {p && p.month}
+              </>
+            ),
+          }}
           coach={p && p.chat}
         />
       </MobileContext.Provider>
@@ -324,8 +326,7 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
         {vm && p && (
           <>
             <div key={page} className="desk-page" style={{ display: "flex", flexDirection: "column", gap: page === "trends" ? 28 : 12 }}>
-              {page === "trends" && <TrendsPage vm={vm} workouts={workouts} plan={plan} events={racingEvents} onDay={setDay} />}
-              {page === "trends" && <ComingUp plan={plan} onAskCoach={askCoach} />}
+              {page === "trends" && p.trends}
               {page === "week" && (
                 <>
                   {p.past}
@@ -344,7 +345,6 @@ export default function App({ onLoaded }: { onLoaded: () => void }) {
                   {eventRow}
                   {p.season}
                   {p.month}
-                  {p.days}
                 </>
               )}
             </div>
@@ -374,29 +374,26 @@ function pageTitle(page: Page, day: { date: string; offset: number; to?: string 
   return [d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }), rel];
 }
 
-const MOBILE_STACK = { padding: 10, display: "flex", flexDirection: "column", gap: 10 } as const;
-
-// The phone layout: a sticky top bar (with the notice strips, so the chat tab
-// can size itself under them), one tab's panels in a single column, and the
-// tab bar fixed at the bottom. Every tab stays mounted, hidden, so the chat
-// keeps its conversation and an in-flight answer while another tab is open.
+// The phone layout: the desktop's pages, one per tab, in a single column. The
+// strip at the top sticks (with the notices, so the chat can size itself under
+// it), the page's title and sync buttons scroll with the page as on a desktop,
+// and the tab bar is fixed at the bottom. Every tab stays mounted, hidden, so the
+// chat keeps its conversation and an in-flight answer while another tab is open.
 function MobileShell({
   tab,
   onTab,
-  header,
+  bar: topStrip,
+  head,
   modals,
-  today,
-  load,
-  trends,
+  pages,
   coach,
 }: {
   tab: MobileTab;
   onTab: (t: MobileTab) => void;
-  header: ReactNode;
+  bar: ReactNode;
+  head: ReactNode;
   modals: ReactNode;
-  today: ReactNode;
-  load: ReactNode;
-  trends: ReactNode;
+  pages: Record<Page, ReactNode>;
   coach: ReactNode;
 }) {
   const headRef = useRef<HTMLDivElement | null>(null);
@@ -425,19 +422,21 @@ function MobileShell({
     };
   }, []);
   const bar = typing ? "0px" : `calc(${TAB_BAR_H}px + env(safe-area-inset-bottom))`;
-  const pane = (key: MobileTab, children: ReactNode) => (
-    <div style={{ display: tab === key ? "block" : "none" }}>{children}</div>
-  );
   return (
-    <div style={{ minHeight: "100dvh", background: C.pageBg, color: C.text, paddingBottom: bar }}>
-      {/* Above the tab bar (40): Settings opens from inside this stacking context. */}
+    <div style={{ minHeight: "100dvh", background: C.pageBg, color: C.text, fontSize: 16, lineHeight: 1.45, paddingBottom: bar, "--m-strip": `${headH}px` } as CSSProperties}>
+      {/* Above the tab bar (40). */}
       <div ref={headRef} style={{ position: "sticky", top: 0, zIndex: 45 }}>
-        {header}
+        {topStrip}
       </div>
       {modals}
-      {pane("today", today)}
-      {pane("load", load)}
-      {pane("trends", trends)}
+      <main style={{ display: tab === "coach" ? "none" : "flex", flexDirection: "column", gap: 20, padding: "16px 12px 28px" }}>
+        {head}
+        {PAGES.map((pg) => (
+          <div key={pg.key} style={{ display: tab === pg.key ? "flex" : "none", flexDirection: "column", gap: pg.key === "trends" ? 24 : 12 }}>
+            {pages[pg.key]}
+          </div>
+        ))}
+      </main>
       <div style={{ display: tab === "coach" ? "flex" : "none", flexDirection: "column", height: `calc(100dvh - ${headH}px - ${bar})`, padding: 8 }}>
         {coach}
       </div>

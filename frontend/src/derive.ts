@@ -2,7 +2,7 @@
 
 import { DISCIPLINE_COLOR, HR_ZONE_COLOR, C } from "./theme";
 import { formZoneOf } from "./formZones";
-import { hm, km, monthDay, pace, round } from "./format";
+import { hm, km, pace, round } from "./format";
 import type { LoadRow, Plan, PlanSession, RaceEvent, RecoveryRow, SeasonPhase, SeasonPlan, StructureSegment, Vo2maxRow, WorkoutRow } from "./types";
 
 const DAY = 86400000;
@@ -16,22 +16,21 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 // Local "YYYY-MM-DD" (workout timestamps and plan dates are compared in local
-// time). Shared with the week panels and the Training Days grid.
+// time). Shared with the week panels and the calendar.
 export function localISO(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 // How long a finished event stays in the events row (faded) before it drops out.
 // Display only: the event stays stored, because post-race recovery reads 21 days
-// back (RECENT_RACE_DAYS) and the Training Days grid frames race days 60 back.
+// back (RECENT_RACE_DAYS) and the month calendar still shows it on its date.
 export const PAST_EVENT_VISIBLE_DAYS = 14;
 // Until then it is drawn faded, in the events row and the Manage events list.
 export const PAST_EVENT_OPACITY = 0.45;
 // An upcoming event the athlete is not racing is drawn faded the same way.
 export const NOT_RACING_OPACITY = 0.5;
 // The trend charts' window (2026-11-08, the athlete's call; it was 4 weeks):
-// Training Load, Fatigue Zones, Weekly Volume, TSS by Week, Run Pace Trend
-// and VO2max. The workouts fetch (60 days) covers 8 calendar weeks.
+// the Trends timeline and the weekly charts. The workouts fetch (60 days) covers 8 calendar weeks.
 export const TREND_WEEKS = 8;
 export const TREND_DAYS = TREND_WEEKS * 7;
 
@@ -160,7 +159,6 @@ export interface TimelineDay {
 
 export interface ViewModel {
   hasLoad: boolean;
-  loadChart: { ctl: number[]; atl: number[]; tsb: number[]; dates: string[]; xLabels: { i: number; label: string }[] };
   current: { ctl: number; atl: number; tsb: number };
   // The timeline's past: one row per day of the load window, oldest first.
   timeline: TimelineDay[];
@@ -170,7 +168,6 @@ export interface ViewModel {
   weeklyVolume: { cats: string[]; series: { name: string; color: string; values: number[] }[] };
   weeklyTss: { cats: string[]; series: { name: string; color: string; values: number[] }[] };
   hrZones: ZoneBar[] | null;
-  paceTrend: { values: number[]; weekTips: string[]; xLabels: { i: number; label: string }[] } | null;
   vo2max: Vo2maxTrend | null;
   recovery: RecoveryTrend;
   weeklySleep: WeeklySleep;
@@ -208,33 +205,16 @@ function hrZones(workouts: WorkoutRow[], withinDays = 7): ZoneBar[] | null {
     }));
 }
 
-function loadChart(load: LoadRow[]) {
+// Today's load, and how far fitness moved over 28 days and fatigue over 7, for
+// the CTL/ATL tiles. Short windows clamp to the oldest row available rather than
+// reporting a bogus jump.
+function currentLoad(load: LoadRow[]) {
   const rows = [...load].sort((a, b) => a.time.localeCompare(b.time));
-  const ctl = rows.map((r) => r.ctl ?? 0);
-  const atl = rows.map((r) => r.atl ?? 0);
-  const tsb = rows.map((r) => r.tsb ?? 0);
   const n = rows.length;
-  const xLabels =
-    n > 1
-      ? [
-          { i: 0, label: `${Math.round(n / 7)} wks ago` },
-          { i: Math.floor(n / 3), label: "" },
-          { i: Math.floor((2 * n) / 3), label: "" },
-          { i: n - 1, label: "now" },
-        ]
-      : [];
   const last = rows[n - 1] ?? {};
-  const dates = rows.map((r) => monthDay(r.time));
-  // Trend of the load curves themselves, for the CTL/ATL tiles. Short windows
-  // clamp to the oldest row available rather than reporting a bogus jump.
   const ctlThen = rows[Math.max(0, n - 29)]?.ctl ?? 0;
   const atlThen = rows[Math.max(0, n - 8)]?.atl ?? 0;
   return {
-    ctl,
-    atl,
-    tsb,
-    dates,
-    xLabels,
     current: { ctl: last.ctl ?? 0, atl: last.atl ?? 0, tsb: last.tsb ?? 0 },
     deltas: { ctl28: (last.ctl ?? 0) - ctlThen, atl7: (last.atl ?? 0) - atlThen },
   };
@@ -370,26 +350,6 @@ function weekBuckets(workouts: WorkoutRow[], weeks: number, valueOf: (w: Workout
   return { cats, series };
 }
 
-function paceTrend(workouts: WorkoutRow[], weeks = TREND_WEEKS) {
-  const wk = weekIndexer();
-  const byPos: number[][] = Array.from({ length: weeks }, () => []);
-  for (const w of workouts) {
-    if (w.discipline !== "run" || !w.avg_pace_sec_per_km) continue;
-    const wi = wk.index(w.time);
-    if (wi < 0 || wi >= weeks) continue;
-    byPos[weeks - 1 - wi].push(w.avg_pace_sec_per_km);
-  }
-  const values = byPos.map((xs) => (xs.length ? Math.round(avg(xs)) : NaN));
-  if (values.every((v) => isNaN(v))) return null;
-  // fill gaps by carrying neighbours so the line stays continuous
-  for (let i = 0; i < values.length; i++)
-    if (isNaN(values[i])) values[i] = values.find((v) => !isNaN(v)) ?? 0;
-  const weekNo = (i: number) => wk.weekNo(weeks - 1 - i);
-  const xLabels = values.map((_, i) => ({ i, label: `W${weekNo(i)}` }));
-  const weekTips = values.map((_, i) => (i === values.length - 1 ? "This week" : `Week ${weekNo(i)}`));
-  return { values, weekTips, xLabels };
-}
-
 const VO2MAX_ORDER = ["run", "bike"] as const;
 const VO2MAX_LABEL: Record<string, string> = { run: "Running", bike: "Cycling" };
 
@@ -401,8 +361,6 @@ export interface Vo2maxSeries {
 }
 export interface Vo2maxTrend {
   series: Vo2maxSeries[];
-  dayTips: string[];
-  xLabels: { i: number; label: string }[];
 }
 
 // Daily VO2max as one dense series per sport, one point per day of the window.
@@ -410,11 +368,9 @@ export interface Vo2maxTrend {
 // Garmin only revises VO2max after a qualifying activity, so most days carry no
 // reading. Each series is FORWARD-FILLED (the estimate stands until Garmin
 // changes it -- that is what the number means) and the leading gap is
-// BACK-FILLED from the first reading, the same "carry a neighbour so the line
-// stays continuous" idiom paceTrend uses. The arrays must be dense and numeric:
-// LineChart auto-scales its y-axis with Math.min/Math.max over
-// series.flatMap(s => s.values), so a single NaN poisons the axis for every
-// series, not just its own.
+// BACK-FILLED from the first reading. The arrays must be dense and numeric: the
+// timeline scales its axis with Math.min/Math.max over every value, so a single
+// NaN poisons the axis for both series.
 //
 // A sport with ZERO readings is omitted entirely rather than zero-filled:
 // cycling VO2max needs a power meter and is legitimately absent, and a flat zero
@@ -453,12 +409,7 @@ function vo2maxTrend(rows: Vo2maxRow[], days = TREND_DAYS): Vo2maxTrend | null {
   }
   if (!series.length) return null;
 
-  // A label roughly every 7 days, with the right edge always reading "today".
-  const xLabels: { i: number; label: string }[] = [];
-  for (let i = 0; i < days - 1; i += 7) xLabels.push({ i, label: monthDay(dayDates[i]) });
-  xLabels.push({ i: days - 1, label: "today" });
-
-  return { series, dayTips: dayDates.map((d) => monthDay(d)), xLabels };
+  return { series };
 }
 
 export interface RecoverySeries {
@@ -469,17 +420,15 @@ export interface RecoverySeries {
 export interface RecoveryTrend {
   hrv: RecoverySeries | null;
   restingHr: RecoverySeries | null;
-  dayTips: string[];
-  xLabels: { i: number; label: string }[];
 }
 
-// Daily HRV and resting HR over the window, for the recovery-trend cards.
+// HRV and resting HR over the last 28 days, for the timeline's averages.
 //
 // Deliberately the OPPOSITE of vo2maxTrend: gaps stay null and are drawn as
 // gaps. A VO2max estimate stands until Garmin revises it, so carrying it
 // forward is honest; an HRV or resting HR reading belongs to one night, and a
 // night the watch was not worn has no value. The average ignores the gaps.
-// A series with no readings at all is null, and its card shows the empty state.
+// A series with no readings at all is null.
 function recoveryTrend(rows: RecoveryRow[], days = 28): RecoveryTrend {
   const now = new Date();
   const dayDates: Date[] = [];
@@ -502,16 +451,9 @@ function recoveryTrend(rows: RecoveryRow[], days = 28): RecoveryTrend {
     return { values, avg: Math.round(avg(xs)), latest: xs[xs.length - 1] };
   };
 
-  // A date at the first day, every seventh day after it, and the last day.
-  const xLabels: { i: number; label: string }[] = [];
-  for (let i = 0; i < days - 1; i += 7) xLabels.push({ i, label: monthDay(dayDates[i]) });
-  xLabels.push({ i: days - 1, label: monthDay(dayDates[days - 1]) });
-
   return {
     hrv: build((r) => r.hrv),
     restingHr: build((r) => r.resting_hr),
-    dayTips: dayDates.map((d) => monthDay(d)),
-    xLabels,
   };
 }
 
@@ -598,7 +540,7 @@ function buildKpis(
     atl: Math.round(current.atl),
     atlSub: `${signed(deltas.atl7)} / 7d`,
     tsb: Math.round(current.tsb),
-    // The Fatigue Zones wording, so the tile and the chart never disagree.
+    // The timeline's zone names, so the tile and the graph never disagree.
     tsbSub: formZoneOf(current.tsb).name,
     tss: Math.round(tss[0]),
     tssAvg: Math.round(avg(tss)),
@@ -633,10 +575,9 @@ export function buildViewModel(
   vo2max: Vo2maxRow[] = [],
   recovery: RecoveryRow[] = [],
 ): ViewModel {
-  const lc = loadChart(load);
+  const lc = currentLoad(load);
   return {
     hasLoad: load.length > 0,
-    loadChart: { ctl: lc.ctl, atl: lc.atl, tsb: lc.tsb, dates: lc.dates, xLabels: lc.xLabels },
     current: lc.current,
     timeline: timelineDays(load, recovery),
     deltas: lc.deltas,
@@ -644,7 +585,6 @@ export function buildViewModel(
     weeklyVolume: weekBuckets(workouts, TREND_WEEKS, (w) => (w.duration_sec || 0) / 3600),
     weeklyTss: weekBuckets(workouts, TREND_WEEKS, (w) => w.tss || 0),
     hrZones: hrZones(workouts),
-    paceTrend: paceTrend(workouts),
     vo2max: vo2maxTrend(vo2max),
     recovery: recoveryTrend(recovery),
     weeklySleep: weeklySleep(recovery),
@@ -1112,7 +1052,7 @@ export function syncSuggestions(
     }
   }
 
-  // 3. Load and form. The limits are the Friel zones of the Fatigue Zones chart.
+  // 3. Load and form. The limits are the Friel zones (formZones.ts).
   let third = "Am I on track for my next race?";
   if (plan?.load_reduction) third = "Why is this week lighter?";
   else if (tsb != null && tsb < -30) third = `My form is ${Math.round(tsb)}, should I ease off?`;

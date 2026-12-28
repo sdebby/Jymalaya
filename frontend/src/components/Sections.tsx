@@ -3,21 +3,15 @@ import { createPortal } from "react-dom";
 import { alpha, C, DISCIPLINE_COLOR } from "../theme";
 import { DROPPED, useSessionDrag, type SessionRef } from "../useSessionDrag";
 import { Card, CardHead, ChartBox, Empty } from "./primitives";
-import { LineChart } from "../charts/LineChart";
 import { StackedBars } from "../charts/StackedBars";
 import { TssVolumeBars } from "../charts/TssVolumeBars";
 import { Donut } from "../charts/Donut";
-import { BarsLine } from "../charts/BarsLine";
-import { buildForecast } from "../forecast";
-import { FORM_ZONES, FORM_ZONE_TICKS, formZoneDomain, formZoneOf, formZoneStreak, signedInt } from "../formZones";
-import { monthDay, pace } from "../format";
-import { disciplineCards, groupWorkoutsByDate, localISO, type RecoverySeries, type ViewModel } from "../derive";
-import { HRV_RANGE, RESTING_HR_RANGE, recoveryDomain, type RecoveryRange } from "../recovery";
+import { monthDay } from "../format";
+import { disciplineCards, groupWorkoutsByDate, localISO, type ViewModel } from "../derive";
 import { weekdayOf, type AppSettings } from "../settings";
 import { SessionModal } from "./SessionModal";
 import { WorkoutModal } from "./WorkoutModal";
 import { ChatIcon } from "./ChatIcon";
-import { KpiGrid } from "./KpiGrid";
 import { useMobile } from "../mobile";
 import type { CoachAttachment, RaceEvent, Plan, PlanDay, PlanAttachment, PlanSession, WorkoutRow } from "../types";
 
@@ -27,146 +21,11 @@ const WINDOW_OPTIONS = [
   { label: "Last 4 weeks", days: 28 },
 ] as const;
 
-// X labels for the Fatigue Zones chart: a date a week apart, then "now". The
-// Training Load chart above it says "8 wks ago" instead; this one is short
-// enough to be read against, so the days can be named.
-function zoneXLabels(dates: string[]): { i: number; label: string }[] {
-  const n = dates.length;
-  if (n < 2) return [];
-  const out: { i: number; label: string }[] = [];
-  for (let i = 0; i < n - 4; i += 7) out.push({ i, label: dates[i] });
-  out.push({ i: n - 1, label: "now" });
-  return out;
-}
-
-// The load block: Training Load (FFF) with the Fatigue Zones chart under it at
-// the same width -- same plot margins and the same 56 days, so each day lines up
-// vertically -- and, beside them, the KPI tiles with the Load Forecast under
-// those. Everything about fitness, fatigue and form, and where the planned week
-// takes them, in one place.
-export function TrainingLoadAndKpis({ vm, plan }: { vm: ViewModel; plan: Plan | null }) {
-  const forecast = useMemo(() => buildForecast(plan, vm.current), [plan, vm.current]);
-  const zone = formZoneOf(vm.current.tsb);
-  const streak = formZoneStreak(vm.loadChart.tsb);
-  const domain = vm.hasLoad ? formZoneDomain(vm.loadChart.tsb) : null;
-  return (
-    <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "1fr 760px", gap: 10 }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
-        <Card style={{ height: 246 }}>
-          <CardHead title="Training Load — Fitness · Fatigue · Form" right="CTL / ATL / TSB · 8 weeks" />
-          <ChartBox>
-            {vm.hasLoad ? (
-              <LineChart
-                n={vm.loadChart.ctl.length}
-                series={[
-                  { values: vm.loadChart.ctl, color: C.ctl },
-                  { values: vm.loadChart.atl, color: C.atl },
-                  { values: vm.loadChart.tsb, color: C.tsb, area: false },
-                ]}
-                legend={[
-                  { label: "Fitness", color: C.ctl },
-                  { label: "Fatigue", color: C.atl },
-                  { label: "Form", color: C.tsb },
-                ]}
-                xLabels={vm.loadChart.xLabels}
-                xTip={vm.loadChart.dates}
-              />
-            ) : (
-              <Empty label="No load data yet — run a Garmin sync." />
-            )}
-          </ChartBox>
-        </Card>
-        <Card style={{ height: 170 }}>
-          <CardHead
-            title="Fatigue Zones — Form (TSB)"
-            right={
-              vm.hasLoad ? (
-                // Days in a row in the zone, because Friel's High Risk limit is a
-                // few days at a time; past three, the count turns red.
-                <>
-                  now: <span style={{ color: zone.color }}>{zone.name}</span>
-                  {streak > 1 && (
-                    <span style={{ color: zone === FORM_ZONES[4] && streak > 3 ? C.red : undefined }}>
-                      {`, ${streak} days`}
-                    </span>
-                  )}
-                  {` · ${zone.advice}`}
-                </>
-              ) : (
-                "TSB by zone · 8 weeks"
-              )
-            }
-          />
-          <ChartBox>
-            {vm.hasLoad && domain ? (
-              // h matches the plot box (card 170 less border, head and padding),
-              // so the 9px axis text is not scaled down. The form line is the
-              // Form colour, as on the chart above; only the bands carry the zones.
-              <LineChart
-                n={vm.loadChart.tsb.length}
-                h={132}
-                padTop={10}
-                showLegend={false}
-                area={false}
-                domainPad={0}
-                min={domain.min}
-                max={domain.max}
-                ticks={FORM_ZONE_TICKS}
-                bands={FORM_ZONES}
-                yFmt={signedInt}
-                series={[{ values: vm.loadChart.tsb, color: C.tsb }]}
-                legend={[{ label: "Form", color: C.tsb }]}
-                xLabels={zoneXLabels(vm.loadChart.dates)}
-                xTip={vm.loadChart.dates}
-                tipFmt={(v) => `${signedInt(v)} · ${formZoneOf(v).name}`}
-              />
-            ) : (
-              <Empty label="No load data yet — run a Garmin sync." />
-            )}
-          </ChartBox>
-        </Card>
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
-        <KpiGrid data={vm.kpis} />
-        <LoadForecastCard forecast={forecast} height={200} />
-      </div>
-    </div>
-  );
-}
-
-// Planned daily TSS against projected CTL for the next seven days. It sits in
-// the load block because it is the continuation of the Fitness line beside it.
-function LoadForecastCard({ forecast, height }: { forecast: ReturnType<typeof buildForecast>; height: number }) {
-  return (
-    <Card style={{ height }}>
-      <CardHead
-        title="Load Forecast — Next 7 Days"
-        right={
-          forecast
-            ? `end of week: CTL ${Math.round(forecast.end.ctl)} (${forecast.end.deltaCtl >= 0 ? "+" : ""}${Math.round(forecast.end.deltaCtl)}) · TSB ${forecast.end.tsb >= 0 ? "+" : ""}${Math.round(forecast.end.tsb)}`
-            : "planned daily TSS vs projected CTL"
-        }
-      />
-      {forecast ? (
-        <ChartBox>
-          {/* h = card height less border, head and padding, so the text keeps its size. */}
-          <BarsLine
-            h={height - 38}
-            cats={forecast.days.map((d) => d.label)}
-            bars={{ name: "Planned TSS", color: C.yellow, values: forecast.days.map((d) => d.tss) }}
-            line={{ name: "Projected CTL", color: C.ctl, values: forecast.ctl }}
-          />
-        </ChartBox>
-      ) : (
-        <Empty label="No plan yet — trigger a recommendation to see the forecast." />
-      )}
-    </Card>
-  );
-}
-
 export function Disciplines({ workouts }: { workouts: WorkoutRow[] }) {
   const [days, setDays] = useState<number>(28);
   const cards = useMemo(() => disciplineCards(workouts, days), [workouts, days]);
+  // Two cards across on a phone: tighter, so a figure stays on one line.
+  const mobile = useMobile();
   return (
     // A tinted band behind the whole row -- the Window dropdown belongs to these
     // four cards, so it sits inside the band with them. The band runs swim ->
@@ -180,7 +39,7 @@ export function Disciplines({ workouts }: { workouts: WorkoutRow[] }) {
         gap: 8,
         background: `linear-gradient(90deg, ${alpha(C.form, 10)}, ${alpha(C.fat, 10)} 36%, ${alpha(C.fit, 10)} 64%, ${alpha(C.strength, 10)})`,
         borderRadius: 3,
-        padding: 12,
+        padding: mobile ? 8 : 12,
       }}
     >
       <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>
@@ -207,16 +66,16 @@ export function Disciplines({ workouts }: { workouts: WorkoutRow[] }) {
       </div>
       <div className="m-2col" style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 10 }}>
       {cards.map((d) => (
-        <Card key={d.name} accent={d.color} style={{ padding: "12px 14px", gap: 10 }}>
+        <Card key={d.name} accent={d.color} style={{ padding: mobile ? "12px 10px" : "12px 14px", gap: 10 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span style={{ fontSize: 14, fontWeight: 600, color: C.text, textTransform: "capitalize" }}>{d.name}</span>
             <span style={{ fontSize: 12, color: C.muted }}>TSS {d.tss}</span>
           </div>
-          <div style={{ display: "flex", gap: 18 }}>
+          <div style={{ display: "flex", gap: mobile ? 12 : 18 }}>
             <Metric value={d.distLabel} label="volume" />
             <Metric value={d.timeLabel} label="time" />
           </div>
-          <div style={{ display: "flex", gap: 18, borderTop: `1px solid ${C.cardBorder}`, paddingTop: 8 }}>
+          <div style={{ display: "flex", gap: mobile ? 12 : 18, borderTop: `1px solid ${C.cardBorder}`, paddingTop: 8 }}>
             <Metric value={d.m1v} label={d.m1l} small />
             <Metric value={d.m2v} label={d.m2l} small />
           </div>
@@ -228,9 +87,10 @@ export function Disciplines({ workouts }: { workouts: WorkoutRow[] }) {
 }
 
 function Metric({ value, label, small }: { value: string; label: string; small?: boolean }) {
+  const mobile = useMobile();
   return (
     <div>
-      <div style={{ fontSize: small ? 13 : 19, fontWeight: 600, color: small ? C.textChip : C.text }}>{value}</div>
+      <div style={{ fontSize: small ? 13 : mobile ? 17 : 19, fontWeight: 600, whiteSpace: "nowrap", color: small ? C.textChip : C.text }}>{value}</div>
       <div style={{ fontSize: 12, color: C.muted }}>{label}</div>
     </div>
   );
@@ -318,13 +178,12 @@ function orderDays(days: PlanDay[], settings: AppSettings) {
 // A completed workout's card: in Past Training, on today's Predicted Week tile,
 // and carried under the cursor to the coach chat.
 function WorkoutCardBody({ workout: w }: { workout: WorkoutRow }) {
-  const m = useMobile();
   return (
     <>
-      <div style={{ fontSize: m ? 13.5 : 14, fontWeight: 500, color: C.textSoft, lineHeight: 1.25 }}>
+      <div style={{ fontSize: 14, fontWeight: 500, color: C.textSoft, lineHeight: 1.25 }}>
         {w.title || w.discipline}
       </div>
-      <span style={{ fontSize: m ? 12.5 : 13, color: C.muted2 }}>
+      <span style={{ fontSize: 13, color: C.muted2 }}>
         {w.duration_sec != null ? Math.round(w.duration_sec / 60) : "—"} min · {w.tss != null ? Math.round(w.tss) : "—"} TSS
       </span>
     </>
@@ -543,7 +402,7 @@ export function PastWeek({ workouts, onAskCoach, onChatDropHint }: { workouts: W
               style={{ background: C.pastInner, border: `1px solid ${C.pastBorder}`, borderRadius: 3, padding: mobile ? 10 : 8, display: "flex", flexDirection: "column", gap: 6, minHeight: mobile ? 0 : 176 }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", columnGap: 8 }}>
-                <span style={{ fontSize: mobile ? 14 : 15, fontWeight: 600, color: C.textSoft }}>
+                <span style={{ fontSize: 15, fontWeight: 600, color: C.textSoft }}>
                   {mobile ? dayLong : dayName}
                   {mobile && <span style={{ marginLeft: 8, fontSize: 13, fontWeight: 400, color: C.muted }}>{monthDay(date)}</span>}
                 </span>
@@ -601,11 +460,11 @@ function PlanSessionCard({ session: s, race, footer }: { session: PlanSession; r
   const m = useMobile();
   return (
     <>
-      <div style={{ fontSize: m ? 13.5 : 14, fontWeight: race ? 700 : 500, color: race ? C.white : C.textSoft, lineHeight: 1.25 }}>
+      <div style={{ fontSize: 14, fontWeight: race ? 700 : 500, color: race ? C.white : C.textSoft, lineHeight: 1.25 }}>
         {s.title || `${s.discipline} ${s.type ?? ""}`}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: m ? "center" : "baseline" }}>
-        <span style={{ fontSize: m ? 12.5 : 13, color: race ? C.textChip : C.muted2 }}>
+        <span style={{ fontSize: 13, color: race ? C.textChip : C.muted2 }}>
           {s.duration_min ?? "—"} min · {s.estimated_tss ?? "—"} TSS
         </span>
         {footer}
@@ -795,7 +654,7 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                 <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 4, background: `linear-gradient(90deg, ${C.form}, ${C.fat}, ${C.fit})` }} />
               )}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", columnGap: 8 }}>
-                <span style={{ fontSize: mobile ? 14 : 15, fontWeight: race ? 800 : 600, color: race ? C.white : C.textSoft, minWidth: 0 }}>
+                <span style={{ fontSize: 15, fontWeight: race ? 800 : 600, color: race ? C.white : C.textSoft, minWidth: 0 }}>
                   {mobile ? d.day_name : String(d.day_name).slice(0, 3)}
                   {race ? (
                     <span style={{ marginLeft: 5, padding: "1px 4px", borderRadius: 2, background: C.yellow, fontSize: 11, fontWeight: 800, color: C.pageBg, textTransform: "uppercase", letterSpacing: ".06em" }}>race day</span>
@@ -815,7 +674,7 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                     </span>
                   )}
                 </span>
-                <span style={{ fontSize: mobile ? 12 : 13, color: race ? C.yellow : C.muted, whiteSpace: "nowrap" }}>
+                <span style={{ fontSize: 13, color: race ? C.yellow : C.muted, whiteSpace: "nowrap" }}>
                   {monthDay(d.date)}
                   {/* The day's total sits on the header line on a phone. */}
                   {mobile && !(isRest && !hasActual) && ` · ${(dayMin / 60).toFixed(1)} h · ${Math.round(dayTss)} TSS${hasActual ? " actual" : ""}`}
@@ -857,7 +716,7 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
                 // On a race day the hero block marks the day; a "Rest" label
                 // would contradict it (e.g. if the weekday is set as rest).
                 !race && (
-                <div style={{ flex: 1, display: "flex", flexDirection: mobile ? "row" : "column", alignItems: "center", justifyContent: mobile ? "flex-start" : "center", gap: mobile ? 8 : 3, fontSize: mobile ? 12 : 12, color: C.muted }}>
+                <div style={{ flex: 1, display: "flex", flexDirection: mobile ? "row" : "column", alignItems: "center", justifyContent: mobile ? "flex-start" : "center", gap: mobile ? 8 : 3, fontSize: 12, color: C.muted }}>
                   <span>Rest</span>
                   {forcedRest && <span style={{ fontSize: 11, color: C.muted2, textTransform: "uppercase", letterSpacing: ".05em" }}>recovery</span>}
                 </div>
@@ -966,171 +825,5 @@ export function PredictedWeek({ plan, settings, workouts, events, onAskCoach, on
         />
       )}
     </Card>
-  );
-}
-
-// HRV and Resting HR over the last 28 days, two cards of the same size directly
-// under the load block (design system RecoveryTrends): the load block says how
-// hard the training was, these say how the body took it. Half width each, so
-// their days do not line up with the full-width charts above; that is intended.
-// Dashboard only -- none of this reaches the coach.
-export function RecoveryTrends({ vm }: { vm: ViewModel }) {
-  const r = vm.recovery;
-  return (
-    <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
-      <RecoveryCard
-        title="HRV — Last 28 Days"
-        qualifier="· overnight avg"
-        unit="ms"
-        color={C.hrv}
-        range={HRV_RANGE}
-        series={r.hrv}
-        dayTips={r.dayTips}
-        xLabels={r.xLabels}
-        empty="No HRV data yet — run a Garmin sync."
-      />
-      <RecoveryCard
-        title="Resting HR — Last 28 Days"
-        qualifier="· daily"
-        unit="bpm"
-        color={C.restingHr}
-        range={RESTING_HR_RANGE}
-        series={r.restingHr}
-        dayTips={r.dayTips}
-        xLabels={r.xLabels}
-        empty="No resting HR data yet — run a Garmin sync."
-      />
-    </div>
-  );
-}
-
-function RecoveryCard({
-  title,
-  qualifier,
-  unit,
-  color,
-  range,
-  series,
-  dayTips,
-  xLabels,
-  empty,
-}: {
-  title: string;
-  qualifier: string;
-  unit: string;
-  color: string;
-  range: RecoveryRange;
-  series: RecoverySeries | null;
-  dayTips: string[];
-  xLabels: { i: number; label: string }[];
-  empty: string;
-}) {
-  const dom = series ? recoveryDomain(series.values, range) : null;
-  return (
-    <Card style={{ height: 220 }}>
-      <CardHead
-        title={<>{title} <span style={{ color: C.muted, fontWeight: 400 }}>{qualifier}</span></>}
-        right={
-          series ? (
-            <span style={{ color: C.muted2 }}>
-              28-day avg {series.avg} {unit} · latest {Math.round(series.latest)} {unit}
-            </span>
-          ) : undefined
-        }
-      />
-      {series && dom ? (
-        // Single-series charts with sparse points, so unlike the load charts
-        // they keep a ring dot on every day; gaps stay gaps. h is the card less
-        // its border, head and the 4px top pad.
-        <ChartBox pad="4px 0 0">
-          <LineChart
-            n={series.values.length}
-            series={[{ values: series.values, color }]}
-            h={188}
-            area={false}
-            dots
-            smooth
-            min={dom.min}
-            max={dom.max}
-            ticks={dom.ticks}
-            domainPad={0}
-            padTop={8}
-            padL={36}
-            padR={16}
-            padB={20}
-            refLine={series.avg}
-            showLegend={false}
-            xLabels={xLabels}
-            xTip={dayTips}
-            tipLayout="single"
-            tipFmt={(v) => `${Math.round(v)} ${unit}`}
-          />
-        </ChartBox>
-      ) : (
-        <Empty label={empty} />
-      )}
-    </Card>
-  );
-}
-
-// Run pace and VO2max, two panels, on the phone only: the desktop has both as
-// tracks of the Trends timeline. The Load Forecast that
-// used to be the first of three now lives in the load block at the top.
-export function LoadFocusRow({ vm }: { vm: ViewModel }) {
-  return (
-    <div className="m-1col" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
-      <Card style={{ height: 230 }}>
-        <CardHead title={<>Run Pace Trend <span style={{ color: C.muted, fontWeight: 400 }}>· avg /km</span></>} />
-        <ChartBox>
-          {vm.paceTrend ? (
-            <LineChart
-              n={vm.paceTrend.values.length}
-              series={[{ values: vm.paceTrend.values, color: C.fit, dots: true }]}
-              area
-              yFmt={(v) => pace(v)}
-              xLabels={vm.paceTrend.xLabels}
-              legend={[{ label: "Avg pace /km", color: C.fit }]}
-              xTip={vm.paceTrend.weekTips}
-              tipFmt={(v) => pace(v)}
-            />
-          ) : (
-            <Empty label="No run-pace data in the last 8 weeks." />
-          )}
-        </ChartBox>
-      </Card>
-      <Card style={{ height: 230 }}>
-        <CardHead
-          title={<>VO2max <span style={{ color: C.muted, fontWeight: 400 }}>· ml/kg/min</span></>}
-          right={
-            vm.vo2max
-              ? vm.vo2max.series
-                  .map((s) => `${s.label.toLowerCase()} ${s.values[s.values.length - 1].toFixed(1)}`)
-                  .join(" · ")
-              : undefined
-          }
-        />
-        <ChartBox>
-          {vm.vo2max ? (
-            // No area fill: two 13%-opacity fills a few points apart read as mud
-            // on a narrow column. No dots either -- there are 56 points, where
-            // the pace trend has eight. yFmt overrides the default Math.round,
-            // which would render duplicate labels whenever the VO2max range is
-            // under about four points, i.e. most of the time.
-            <LineChart
-              n={vm.vo2max.series[0].values.length}
-              series={vm.vo2max.series.map((s) => ({ values: s.values, color: s.color }))}
-              area={false}
-              yFmt={(v) => v.toFixed(1)}
-              xLabels={vm.vo2max.xLabels}
-              legend={vm.vo2max.series.map((s) => ({ label: s.label, color: s.color }))}
-              xTip={vm.vo2max.dayTips}
-              tipFmt={(v) => v.toFixed(1)}
-            />
-          ) : (
-            <Empty label="No VO2max data from Garmin in the last 8 weeks." />
-          )}
-        </ChartBox>
-      </Card>
-    </div>
   );
 }

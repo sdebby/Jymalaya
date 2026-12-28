@@ -64,8 +64,8 @@ DISCIPLINES = ("swim", "bike", "run", "strength")
 # Re-pulling known activities is cheap -- Influx upserts by activity_id + time.
 OVERLAP_DAYS = 3
 # The full window: what the first sync into an empty store pulls, and the cap on
-# an incremental one. 60 days, so the 8-week charts and the 60-day Training Days
-# grid are filled from the first sync.
+# an incremental one. 60 days, so the 8-week charts are filled from the first
+# sync.
 FIRST_SYNC_DAYS = 60
 # Daily load is recomputed from everything stored, not just the pull window.
 HISTORY_DAYS = 3650
