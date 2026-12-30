@@ -65,7 +65,7 @@ Progress page compares the last 8 weeks.
 - Garmin's fitness age over the last 12 months, beside the lowest it says you can
   reach.
 - A month calendar of logged and planned sessions, with each week's TSS, hours,
-  distance, CTL, ATL and TSB.
+  distance, and end-of-week CTL with its change from the week before.
 
 ![Month calendar with weekly totals](media/month-calendar.png)
 

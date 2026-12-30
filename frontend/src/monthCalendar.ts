@@ -1,6 +1,6 @@
 // The month calendar's data: whole weeks covering one month, each day with its
 // logged workouts, planned sessions and events, and each week with its totals
-// and the fitness, fatigue and form it ended on. Pure, no React.
+// and the fitness (CTL) it ends on. Pure, no React.
 
 import { groupWorkoutsByDate, localISO, type TimelineDay } from "./derive";
 import { buildTimeline } from "./timeline";
@@ -26,9 +26,11 @@ export interface CalendarWeek {
   tss: number;
   bySport: { discipline: string; tss: number }[];
   hasPlanned: boolean;
-  // "end": the week's last day. "now": today, in the current week. "planned":
-  // projected to the last plan day in the week. null: nothing known.
-  load: { ctl: number; atl: number; tsb: number; at: "end" | "now" | "planned" } | null;
+  // Fitness on the week's last day. "planned": projected, to the last plan day
+  // when the plan stops before the week does. "now": today, when no plan
+  // reaches past it. delta: the change from the last day of the week before,
+  // null when that day is not stored. null: nothing known.
+  fitness: { ctl: number; delta: number | null; date: string; at: "end" | "now" | "planned" } | null;
 }
 
 const ORDER = ["swim", "bike", "run", "strength", "other"];
@@ -88,8 +90,9 @@ export function buildMonth(month: Date, weekStart: 0 | 1, load: TimelineDay[], w
 
     const from = days[0].date;
     const to = days[6].date;
-    const at = to < today ? "end" : from <= today ? "now" : "planned";
-    const point = at === "now" ? points.find((p) => p.date === today) : points.filter((p) => p.date >= from && p.date <= to).pop();
+    const point = points.filter((p) => p.date >= from && p.date <= to).pop();
+    const dayBefore = localISO(addDays(first, -1));
+    const before = points.find((p) => p.date === dayBefore);
     weeks.push({
       start: from,
       days,
@@ -98,7 +101,15 @@ export function buildMonth(month: Date, weekStart: 0 | 1, load: TimelineDay[], w
       tss: [...sport.values()].reduce((a, b) => a + b, 0),
       bySport: ORDER.flatMap((k) => ((sport.get(k) ?? 0) > 0 ? [{ discipline: k, tss: sport.get(k)! }] : [])),
       hasPlanned: days.some((d) => d.planned.length > 0),
-      load: point ? { ctl: point.ctl, atl: point.atl, tsb: point.tsb, at } : null,
+      fitness: point
+        ? {
+            ctl: point.ctl,
+            // Between the rounded values, so it always matches the two shown.
+            delta: before ? Math.round(point.ctl) - Math.round(before.ctl) : null,
+            date: point.date,
+            at: to < today ? "end" : point.date > today ? "planned" : "now",
+          }
+        : null,
     });
   }
   return weeks;

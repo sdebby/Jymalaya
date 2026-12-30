@@ -13,7 +13,7 @@ import { WorkoutModal } from "./WorkoutModal";
 const DAY_MS = 86400000;
 const monthOf = (d: Date, n = 0) => new Date(d.getFullYear(), d.getMonth() + n, 1);
 const monthName = (d: Date) => d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-const signed = (v: number) => (Math.round(v) > 0 ? `+${Math.round(v)}` : `${Math.round(v)}`);
+const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`);
 
 // One month of training, whole weeks at a time: logged workouts filled in the
 // sport's colour, planned sessions outlined with dashes, and a summary closing
@@ -47,8 +47,9 @@ export function MonthCalendar({ timeline, workouts, plan, events, weekStart, onA
     };
   }, [timeline]);
 
+  // One day before the grid: the first week's change in fitness starts there.
   const start = gridStart(month, weekStart);
-  const from = localISO(start);
+  const from = localISO(new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1));
   // A sync or an edit brings new rows: what was fetched before them is stale.
   useEffect(() => setOlder(null), [workouts, timeline]);
   const inHand = timeline.length > 0 && timeline[0].date <= from;
@@ -250,14 +251,8 @@ function Entry({ discipline, title, min, tss, planned, onClick }: { discipline: 
   );
 }
 
-const LOAD = [
-  { key: "ctl", label: "CTL", name: "Fitness", color: C.ctl },
-  { key: "atl", label: "ATL", name: "Fatigue", color: C.atl },
-  { key: "tsb", label: "TSB", name: "Form", color: C.tsb },
-] as const;
-const AT = { end: "at the end of the week", now: "today", planned: "projected from the plan" } as const;
-
-// The week's totals and the load it ended on. The last column on a desktop, a
+// The week's totals, the fitness it ends on and the change from the week before
+// (green up, red down). The last column on a desktop, a
 // row under the week on a phone.
 function WeekSummary({ week: w }: { week: CalendarWeek }) {
   const mobile = useMobile();
@@ -265,7 +260,7 @@ function WeekSummary({ week: w }: { week: CalendarWeek }) {
   const done = w.days.some((d) => d.workouts.length > 0);
   const note = w.hasPlanned ? (done ? "part planned" : "planned") : "";
   const facts = [`${hm(w.sec)} h`, w.meters > 0 ? `${(w.meters / 1000).toFixed(1)} km` : "", note].filter(Boolean).join(", ");
-  const future = w.load === null && w.days[0].date > localISO(new Date());
+  const future = w.fitness === null && w.days[0].date > localISO(new Date());
   return (
     <div
       style={{
@@ -298,15 +293,26 @@ function WeekSummary({ week: w }: { week: CalendarWeek }) {
           <div style={{ fontSize: 12.5, color: C.muted2, lineHeight: 1.35 }}>{facts}</div>
         </div>
       )}
-      {w.load && (
-        <div title={`Fitness, fatigue and form ${AT[w.load.at]}`} style={{ display: "grid", gridTemplateColumns: "repeat(3, auto)", justifyContent: mobile ? "end" : "space-between", gap: mobile ? 14 : 4, marginTop: mobile ? 0 : 2 }}>
-          {LOAD.map((l) => (
-            <div key={l.key} aria-label={`${l.name} ${Math.round(w.load![l.key])} ${AT[w.load!.at]}`} style={{ lineHeight: 1.25 }}>
-              <div style={{ fontSize: 12, color: C.muted2 }}>{l.label}</div>
-              <div style={{ fontSize: 16, fontWeight: 700, color: l.color }}>{l.key === "tsb" ? signed(w.load!.tsb) : Math.round(w.load![l.key])}</div>
-            </div>
-          ))}
-          {w.load.at !== "end" && <div style={{ gridColumn: "1 / -1", fontSize: 12, color: C.muted, marginTop: mobile ? -12 : -2 }}>{w.load.at === "now" ? "today" : "projected"}</div>}
+      {w.fitness && <WeekFitness fitness={w.fitness} />}
+    </div>
+  );
+}
+
+function WeekFitness({ fitness: f }: { fitness: NonNullable<CalendarWeek["fitness"]> }) {
+  const mobile = useMobile();
+  const day = new Date(`${f.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const label = `Fitness (CTL) on ${day}${f.at === "planned" ? ", projected from the plan" : ""}`;
+  const note = f.at === "planned" ? "projected" : f.at === "now" ? "today" : "";
+  return (
+    <div title={label} style={{ marginTop: mobile ? 0 : 4, textAlign: mobile ? "right" : "left", lineHeight: 1.2 }}>
+      <div>
+        <span style={{ fontSize: 12.5, color: C.muted2 }}>CTL </span>
+        <span style={{ fontSize: mobile ? 24 : 30, fontWeight: 700, color: C.ctl }}>{Math.round(f.ctl)}</span>
+        {note && <span style={{ fontSize: 12, color: C.muted }}> {note}</span>}
+      </div>
+      {f.delta !== null && (
+        <div style={{ fontSize: 12.5, color: C.muted2 }}>
+          <span style={{ fontSize: 15, fontWeight: 700, color: f.delta > 0 ? C.successBright : f.delta < 0 ? C.red : C.muted }}>{signed(f.delta)}</span> vs last week
         </div>
       )}
     </div>

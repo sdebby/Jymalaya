@@ -1345,10 +1345,14 @@ notes above hold only within a page. The phone follows the same pages.
   (1) Whole weeks from `settings.weekStart`: logged workouts filled in the sport's
   colour, planned sessions dashed (today and later only), events on their date
   (a calendar-only one says "not racing"). A click opens the usual modals.
-  (2) The Week column has TSS, hours, km and CTL / ATL / TSB: a past week's last
-  day, **today** in the current week, **projected** to the last plan day in a later
-  one, nothing beyond the plan. Load comes from `buildTimeline`, so it always
-  agrees with Trends. Planned sessions count in TSS and hours, not in km.
+  (2) The Week column has TSS, hours, km and, large, the **CTL of the week's last
+  day** with its change from the week before (2026-12-30, the athlete's ask; ATL
+  and TSB are gone): green up (`C.successBright`), red down, muted 0, the
+  difference of the two rounded values shown. The current week and later are
+  **projected** to the last plan day in the week, nothing beyond the plan. Load
+  comes from `buildTimeline`, so it always agrees with Trends. Planned sessions
+  count in TSS and hours, not in km. Data is fetched from one day before the
+  grid, which the first week's change needs.
   (3) The current month uses the data in hand (56 / 60 days); an older one fetches
   `/metrics/load` and `/metrics/workouts` far enough back, dropped again on every
   refresh. The month name is a dropdown (native select, grouped by year) from the
